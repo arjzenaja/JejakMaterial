@@ -1,5 +1,5 @@
 import { describe, test, expect } from "bun:test";
-import { calculateBalance } from "@/lib/balance";
+import { calculateBalance, balanceTotalsFromRows } from "@/lib/balance";
 
 describe("calculateBalance", () => {
   test("balanced when input equals product+loss+returned", () => {
@@ -55,5 +55,46 @@ describe("calculateBalance", () => {
     });
     expect(r.varianceKg).toBe("0.0000");
     expect(r.balanced).toBe(true);
+  });
+});
+
+describe("balanceTotalsFromRows", () => {
+  // Regression: `row.flowType in totals` compared "INPUT" with "inputKg",
+  // never matched, so every row was skipped and variance was always 0.
+  test("maps DB flow types onto balance keys", () => {
+    const totals = balanceTotalsFromRows([
+      { flowType: "INPUT", total: "100.0000" },
+      { flowType: "PRODUCT", total: "50.0000" },
+      { flowType: "LOSS", total: "10.0000" },
+    ]);
+
+    expect(totals).toEqual({
+      inputKg: "100.0000",
+      productKg: "50.0000",
+      lossKg: "10.0000",
+      returnedKg: "0",
+    });
+
+    const balance = calculateBalance(totals);
+    expect(balance.varianceKg).toBe("40.0000");
+    expect(balance.balanced).toBe(false);
+  });
+
+  test("balanced run reports zero variance", () => {
+    const totals = balanceTotalsFromRows([
+      { flowType: "INPUT", total: "100.0000" },
+      { flowType: "PRODUCT", total: "80.0000" },
+      { flowType: "LOSS", total: "20.0000" },
+    ]);
+    expect(calculateBalance(totals).balanced).toBe(true);
+  });
+
+  test("empty rows yield all-zero totals", () => {
+    expect(balanceTotalsFromRows([])).toEqual({
+      inputKg: "0",
+      productKg: "0",
+      lossKg: "0",
+      returnedKg: "0",
+    });
   });
 });
