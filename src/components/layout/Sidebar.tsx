@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard,
@@ -146,8 +147,8 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
         {/* Brand Header */}
         <div className="flex h-16 items-center justify-between px-5 border-b border-brand-900">
           <Link href="/dashboard" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-input bg-brand-700 text-white font-bold shadow-md">
-              <Layers className="h-5 w-5" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-input text-white font-bold shadow-md">
+              <Image src="/images/logo-white.png" alt="Logo" width={100} height={100} />
             </div>
             <div className="flex flex-col">
               <span className="text-base font-bold tracking-tight text-white leading-none">

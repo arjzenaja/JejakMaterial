@@ -39,3 +39,6 @@ bun.log
 next-env.d.ts
 
 cookies.txt
+
+# log
+*.log

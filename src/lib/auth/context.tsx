@@ -61,7 +61,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (email: string, password: string) => {
     // TODO: Integrasikan dengan Better Auth & POST /api/v1/organizations
-    const account = findAccount(email);
+    const normalizedEmail = email.trim().toLowerCase();
+    const account = findAccount(normalizedEmail);
     if (!account || account.password !== password) {
       throw new Error('Email atau kata sandi tidak sesuai. Periksa kembali data Anda.');
     }
