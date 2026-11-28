@@ -6,7 +6,7 @@ import {
   closeProductionRun as closeProductionRunRepo,
 } from "@/server/repositories/production-run.repository";
 import { getFlowTotalsByRunId } from "@/server/repositories/material-flow.repository";
-import { calculateBalance } from "@/lib/balance";
+import { calculateBalance, balanceTotalsFromRows } from "@/lib/balance";
 
 export async function createProductionRun(
   organizationId: string,
@@ -123,17 +123,7 @@ export async function closeProductionRun(id: string, organizationId: string) {
   }
 
   const rows = await getFlowTotalsByRunId(id, organizationId);
-  const totals = {
-    inputKg: "0",
-    productKg: "0",
-    lossKg: "0",
-    returnedKg: "0",
-  };
-  for (const row of rows) {
-    if (row.flowType in totals) {
-      totals[row.flowType as keyof typeof totals] = row.total;
-    }
-  }
+  const totals = balanceTotalsFromRows(rows);
 
   const balance = calculateBalance(totals);
   if (!balance.balanced) {

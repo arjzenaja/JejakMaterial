@@ -24,6 +24,35 @@ export interface BalanceResult {
   balanced: boolean;
 }
 
+const TOTAL_KEY_BY_FLOW_TYPE = {
+  INPUT: "inputKg",
+  PRODUCT: "productKg",
+  LOSS: "lossKg",
+  RETURNED: "returnedKg",
+} as const;
+
+/**
+ * DB returns flowType INPUT/PRODUCT/LOSS/RETURNED; balance keys are inputKg/...
+ * Without this mapping, `row.flowType in totals` never matches and every row is
+ * silently skipped — variance is always 0 and any run can be closed.
+ */
+export function balanceTotalsFromRows(
+  rows: Array<{ flowType: string; total: string }>,
+): FlowTotals {
+  const totals: FlowTotals = {
+    inputKg: "0",
+    productKg: "0",
+    lossKg: "0",
+    returnedKg: "0",
+  };
+  for (const row of rows) {
+    const key =
+      TOTAL_KEY_BY_FLOW_TYPE[row.flowType as keyof typeof TOTAL_KEY_BY_FLOW_TYPE];
+    if (key) totals[key] = row.total;
+  }
+  return totals;
+}
+
 /** varianceKg = inputKg - productKg - lossKg - returnedKg, in exact decimal arithmetic. */
 export function calculateBalance(totals: FlowTotals): BalanceResult {
   const input = toInt(totals.inputKg);
