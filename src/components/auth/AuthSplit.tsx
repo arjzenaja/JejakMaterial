@@ -1,4 +1,5 @@
 import { AlertCircle, BarChart3, Layers, Recycle, ShieldCheck } from 'lucide-react';
+import Image from 'next/image';
 
 type Variant = 'login' | 'register';
 
@@ -102,11 +103,11 @@ export function AuthSplit({ variant, title, description, error, footer, children
 
         <div className="relative z-10 flex w-full flex-col justify-between p-10 xl:p-14">
           {/* brand */}
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/30">
-              <Layers className="h-5 w-5" />
+          <div className="flex items-center">
+            <div className="flex items-center justify-center rounded-xl">
+              <Image src="/images/logo-white.png" alt="Logo" width={80} height={80} />
             </div>
-            <span className="text-lg font-semibold tracking-tight">Jejak Material</span>
+            <span className="text-2xl font-semibold tracking-tight">Jejak Material</span>
           </div>
 
           {/* message */}

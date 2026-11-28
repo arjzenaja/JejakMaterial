@@ -1,86 +1,175 @@
+
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
 
+// Baca / tulis sessionStorage dengan aman
+// Safari Private Mode bisa menyebabkan error
+function seenKey() {
+  return 'splash_seen_v2';
+}
+
+function hasSeen(): boolean {
+  try {
+    return !!window.sessionStorage.getItem(seenKey());
+  } catch {
+    return false;
+  }
+}
+
+function markSeen(): void {
+  try {
+    window.sessionStorage.setItem(seenKey(), '1');
+  } catch {
+    // Abaikan jika sessionStorage tidak tersedia
+  }
+}
+
 export default function SplashScreen() {
-  const [status, setStatus] = useState<'checking' | 'playing' | 'fading' | 'hidden'>('checking');
-  const [videoSource, setVideoSource] = useState('/videos/intro.mp4');
-  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [phase, setPhase] = useState<
+    'idle' | 'in' | 'out' | 'gone'
+  >('idle');
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const timerRef = useRef<number | null>(null);
+
+  // Menghentikan splash screen
+  function dismiss() {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+
+    setPhase((prev) =>
+      prev === 'gone' ? 'gone' : 'out'
+    );
+  }
+
+  // Menjadwalkan splash screen untuk berhenti
+  function scheduleDismiss(ms: number) {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+    }
+
+    timerRef.current = window.setTimeout(dismiss, ms);
+  }
 
   useEffect(() => {
-    const hasSeenSplash = window.sessionStorage.getItem('hasSeenSplash');
+    // Jika sudah pernah melihat splash pada sesi ini
+    if (hasSeen()) {
+      setPhase('gone');
+      return;
+    }
 
-    if (hasSeenSplash) {
-      setStatus('hidden');
-    } else {
-      window.sessionStorage.setItem('hasSeenSplash', 'true');
-      
-      // Deteksi otomatis perangkat: Jika Safari / Mac, gunakan file .mov, selain itu .mp4
-      const ua = navigator.userAgent;
-      const isSafari = /^((?!chrome|android).)*safari/i.test(ua) || /Macintosh|MacIntel|MacPPC|Mac68K/.test(ua);
-      
-      if (isSafari) {
-        setVideoSource('/videos/intro.mov');
-      } else {
-        setVideoSource('/videos/intro.mp4');
+    markSeen();
+    setPhase('in');
+
+    // Jalankan video setelah DOM siap
+    const startTimer = window.setTimeout(() => {
+      const video = videoRef.current;
+
+      if (!video) {
+        scheduleDismiss(2500);
+        return;
       }
 
-      setStatus('playing');
+      // Muat video MP4
+      video.load();
 
-      const fallback = window.setTimeout(() => {
-        setStatus('fading');
-      }, 6000);
+      // Jalankan video
+      video.play().catch(() => {
+        // Autoplay diblokir browser
+        scheduleDismiss(400);
+      });
+    }, 80);
 
-      return () => window.clearTimeout(fallback);
-    }
+    // Batas maksimal splash screen 9 detik
+    timerRef.current = window.setTimeout(dismiss, 9000);
+
+    return () => {
+      window.clearTimeout(startTimer);
+
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
   }, []);
 
-  useEffect(() => {
-    if (status === 'playing' && videoRef.current) {
-      const video = videoRef.current;
-      video.muted = true;
-      
-      const playPromise = video.play();
-      if (playPromise !== undefined) {
-        playPromise.catch(() => {
-          setStatus('fading');
-        });
-      }
+  // Setelah transisi opacity selesai
+  function onTransitionEnd(
+    e: React.TransitionEvent<HTMLDivElement>
+  ) {
+    if (
+      e.propertyName === 'opacity' &&
+      phase === 'out'
+    ) {
+      setPhase('gone');
     }
-  }, [status]);
+  }
 
-  const handleVideoEnd = () => {
-    setStatus('fading');
-  };
-
-  const handleFadeEnd = () => {
-    if (status === 'fading') {
-      setStatus('hidden');
-    }
-  };
-
-  if (status === 'hidden') return null;
+  // Hilangkan splash screen dari DOM
+  if (phase === 'gone') return null;
 
   return (
     <div
-      onTransitionEnd={handleFadeEnd}
-      className={`fixed inset-0 z-[9999] flex items-center justify-center bg-white transition-opacity duration-700 ${
-        status === 'fading' ? 'opacity-0 pointer-events-none' : 'opacity-100'
-      }`}
+      onTransitionEnd={onTransitionEnd}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 9999,
+
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+
+        width: '100%',
+        height: '100%',
+
+        backgroundColor: '#ffffff',
+
+        // Fade out
+        opacity: phase === 'out' ? 0 : 1,
+        pointerEvents: phase === 'out' ? 'none' : 'auto',
+        transition: 'none',
+
+        // Mencegah overflow
+        overflow: 'hidden',
+      }}
     >
-      {status !== 'checking' && (
+      {phase !== 'idle' && (
         <video
           ref={videoRef}
-          src={videoSource}
-          autoPlay
           muted
           playsInline
           preload="auto"
           disablePictureInPicture
-          onEnded={handleVideoEnd}
-          onError={handleVideoEnd}
-          className="w-full max-w-3xl h-auto object-contain"
-        />
+          onEnded={dismiss}
+          onError={() => scheduleDismiss(400)}
+          style={{
+            display: 'block',
+
+            width: '100%',
+            maxWidth: '56rem',
+            height: 'auto',
+
+            objectFit: 'contain',
+
+            // Reset tampilan bawaan browser
+            border: 'none',
+            outline: 'none',
+            boxShadow: 'none',
+
+            appearance: 'none',
+            WebkitAppearance: 'none',
+
+            background: 'transparent',
+          }}
+        >
+          <source
+            src="/videos/intro.mp4"
+            type="video/mp4"
+          />
+        </video>
       )}
     </div>
   );
