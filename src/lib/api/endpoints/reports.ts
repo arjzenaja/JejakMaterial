@@ -1,37 +1,35 @@
 import { apiClient } from '../client';
-import { ApiResponse, AuditLog, Report } from '@/types';
+
+export interface MfcaReportRow {
+  id: string;
+  runNumber: string;
+  productName: string;
+  productionDate: string;
+  runStatus: string;
+  inputKg: number;
+  productKg: number;
+  lossKg: number;
+  returnedKg: number;
+  varianceKg: number;
+  materialEfficiency: number;
+  materialLossRate: number;
+  materialLossCost: number;
+}
 
 export const reportApi = {
-  list: async (params?: { report_type?: string; page?: number }) => {
-    return apiClient<ApiResponse<Report[]>>('/reports', {
+  async mfca(params?: { from?: string; to?: string }): Promise<MfcaReportRow[]> {
+    return apiClient<MfcaReportRow[]>('/reports/mfca', {
       method: 'GET',
-      params,
+      params: params as Record<string, string>,
     });
   },
 
-  get: async (id: number) => {
-    return apiClient<ApiResponse<Report>>(`/reports/${id}`, {
-      method: 'GET',
-    });
-  },
-
-  generate: async (data: { report_type: string; parameters?: Record<string, unknown> }) => {
-    return apiClient<ApiResponse<Report>>('/reports', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-  },
-
-  auditLogs: async (params?: {
-    action?: string;
-    entity_type?: string;
-    from?: string;
-    to?: string;
-    page?: number;
-  }) => {
-    return apiClient<ApiResponse<AuditLog[]>>('/audit-logs', {
-      method: 'GET',
-      params,
-    });
+  async mfcaExport(params?: { from?: string; to?: string }): Promise<Blob> {
+    const url = new URL('/api/v1/reports/mfca/export', window.location.origin);
+    if (params?.from) url.searchParams.set('from', params.from);
+    if (params?.to) url.searchParams.set('to', params.to);
+    const response = await fetch(url.toString(), { credentials: 'include' });
+    if (!response.ok) throw new Error('Export gagal');
+    return response.blob();
   },
 };

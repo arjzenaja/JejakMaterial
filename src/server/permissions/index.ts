@@ -1,6 +1,6 @@
 // shortcut: rank-based role check, upgrade to permission matrix when granular perms needed
 
-const ROLE_RANK: Record<string, number> = {
+export const ROLE_RANK: Record<string, number> = {
   VIEWER: 0,
   STAFF: 1,
   MANAGER: 2,

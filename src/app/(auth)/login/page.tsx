@@ -12,7 +12,6 @@ import { PasswordInput } from '@/components/forms/PasswordInput';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/lib/auth/context';
-import { DEMO_EMAIL, DEMO_PASSWORD } from '@/lib/auth/mock';
 import { loginSchema, resolveAuthenticatedPath, type LoginInput } from '@/lib/auth/schemas';
 
 export default function LoginPage() {

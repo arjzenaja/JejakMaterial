@@ -4,7 +4,29 @@ import { requireRole } from "@/server/permissions";
 import { ok, fail } from "@/server/helpers/response";
 import { parseUuid } from "@/server/helpers/params";
 import { updateFacilitySchema } from "@/lib/validation";
-import { updateFacility } from "@/server/repositories/facility.repository";
+import {
+  getFacilityById,
+  updateFacility,
+} from "@/server/repositories/facility.repository";
+
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const session = await getAuthSession(request);
+    const membership = await getActiveMembership(session.user.id);
+    // VIEWER+ can view
+    const { id } = await params;
+    if (!parseUuid(id)) return fail("NOT_FOUND", "Facility not found", 404);
+    const facility = await getFacilityById(id, membership.organizationId);
+    if (!facility) return fail("NOT_FOUND", "Facility not found", 404);
+    return ok(facility);
+  } catch (e) {
+    if (e instanceof Response) return e;
+    throw e;
+  }
+}
 
 export async function PATCH(
   request: Request,

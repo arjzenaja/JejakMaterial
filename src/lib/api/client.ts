@@ -47,32 +47,8 @@ export class ServerError extends ApiError {
   }
 }
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api/v1';
-
-// For Laravel Sanctum CSRF cookie
-const BACKEND_ORIGIN = API_BASE_URL.replace(/\/api(\/v\d+)?\/?$/, '');
-
-let csrfFetched = false;
-
-export async function fetchCsrfCookie(): Promise<void> {
-  if (typeof window === 'undefined') return;
-  try {
-    await fetch(`${BACKEND_ORIGIN}/sanctum/csrf-cookie`, {
-      method: 'GET',
-      credentials: 'include',
-    });
-    csrfFetched = true;
-  } catch {
-    // If backend doesn't have sanctum csrf-cookie or fails, continue gracefully
-  }
-}
-
-function getCsrfTokenFromCookie(): string | null {
-  if (typeof document === 'undefined') return null;
-  const match = document.cookie.match(/XSRF-TOKEN=([^;]+)/);
-  return match ? decodeURIComponent(match[1]) : null;
-}
+// shortcut: relative base URL (same-origin); upgrade to env var when multi-domain deployment needed
+const API_BASE_URL = '/api/v1';
 
 export interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined | null>;
@@ -106,11 +82,6 @@ export async function apiClient<T>(
     'Content-Type': 'application/json',
   };
 
-  const xsrfToken = getCsrfTokenFromCookie();
-  if (xsrfToken) {
-    defaultHeaders['X-XSRF-TOKEN'] = xsrfToken;
-  }
-
   const response = await fetch(url, {
     ...rest,
     credentials: 'include',
@@ -139,6 +110,7 @@ export async function apiClient<T>(
 
   if (!response.ok) {
     const message =
+      responseData?.error?.message ||
       responseData?.message ||
       `Permintaan gagal dengan status ${response.status} (${response.statusText})`;
 
@@ -151,8 +123,16 @@ export async function apiClient<T>(
     if (response.status === 404) {
       throw new NotFoundError(message);
     }
-    if (response.status === 422) {
-      throw new ValidationError(message, responseData?.errors || {});
+    if (response.status === 422 || response.status === 400) {
+      // shortcut: map {details:[{field,message}]} to {field:[message]}; upgrade when multiple errors per field needed
+      const details = responseData?.error?.details || responseData?.errors || [];
+      const errors: Record<string, string[]> = {};
+      if (Array.isArray(details)) {
+        for (const d of details) {
+          if (d.field) errors[d.field] = [d.message || 'Invalid'];
+        }
+      }
+      throw new ValidationError(message, errors);
     }
     if (response.status >= 500) {
       throw new ServerError(message);
@@ -160,6 +140,6 @@ export async function apiClient<T>(
     throw new ApiError(message, response.status, responseData);
   }
 
-  // Response envelope unwrap: if response has { success: true, data: ... }
-  return responseData as T;
+  // shortcut: unwrap {data} envelope; upgrade when meta/pagination needed
+  return (responseData?.data ?? responseData) as T;
 }

@@ -1,17 +1,20 @@
 import { apiClient } from '../client';
-import { ApiResponse } from '@/types';
+
+export interface DashboardSummary {
+  totalInputKg: number;
+  totalProductKg: number;
+  totalLossKg: number;
+  materialEfficiency: number;
+  materialLossRate: number;
+  materialLossCostIdr: number;
+  productionRuns: number;
+}
 
 export const dashboardApi = {
-  summary: async () => {
-    return apiClient<ApiResponse<any>>('/dashboard/summary', {
+  async summary(params?: { from?: string; to?: string }): Promise<DashboardSummary> {
+    return apiClient<DashboardSummary>('/dashboard/summary', {
       method: 'GET',
-    });
-  },
-
-  trends: async (params?: { days?: number }) => {
-    return apiClient<ApiResponse<any>>('/dashboard/trends', {
-      method: 'GET',
-      params,
+      params: params as Record<string, string>,
     });
   },
 };

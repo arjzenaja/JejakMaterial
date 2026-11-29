@@ -33,7 +33,7 @@ export type LoginInput = z.infer<typeof loginSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type OrganizationInput = z.infer<typeof organizationSchema>;
 
-export function resolveAuthenticatedPath(user: { organization_id: number | null } | null): string {
+export function resolveAuthenticatedPath(user: { organization_id?: string | number | null } | null): string {
   if (!user) return '/login';
   if (user.organization_id == null) return '/onboarding/organization';
   return '/dashboard';

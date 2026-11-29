@@ -3,8 +3,48 @@ import { getActiveMembership } from "@/server/helpers/tenant";
 import { requireRole } from "@/server/permissions";
 import { ok, fail } from "@/server/helpers/response";
 import { parseUuid } from "@/server/helpers/params";
-import { createFlowsSchema } from "@/lib/validation";
+import { createFlowsSchema, listQuerySchema } from "@/lib/validation";
 import { createFlowEntries } from "@/server/services/material-flow.service";
+import { listFlowEntries } from "@/server/repositories/material-flow.repository";
+
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const session = await getAuthSession(request);
+    const membership = await getActiveMembership(session.user.id);
+    // VIEWER+ can list
+    const { id } = await params;
+    if (!parseUuid(id)) return fail("NOT_FOUND", "Production run not found", 404);
+    const url = new URL(request.url);
+    const q = listQuerySchema.safeParse({
+      limit: url.searchParams.get("limit") ?? undefined,
+      offset: url.searchParams.get("offset") ?? undefined,
+    });
+    if (!q.success) {
+      return fail(
+        "VALIDATION_ERROR",
+        "Invalid query",
+        400,
+        q.error.issues.map((i) => ({
+          field: String(i.path[0]),
+          message: i.message,
+        })),
+      );
+    }
+    const entries = await listFlowEntries(
+      id,
+      membership.organizationId,
+      q.data.limit,
+      q.data.offset,
+    );
+    return ok(entries);
+  } catch (e) {
+    if (e instanceof Response) return e;
+    throw e;
+  }
+}
 
 export async function POST(
   request: Request,

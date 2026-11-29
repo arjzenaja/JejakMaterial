@@ -13,13 +13,13 @@ export interface PaginationMeta {
 }
 
 export interface User {
-  id: number;
+  id: string | number;
   name: string;
   email: string;
-  is_active: boolean;
-  organization_id: number | null;
-  permissions: string[];
-  roles: Role[];
+  is_active?: boolean;
+  organization_id?: string | number | null;
+  permissions?: string[];
+  roles?: Role[];
 }
 
 export interface Role {

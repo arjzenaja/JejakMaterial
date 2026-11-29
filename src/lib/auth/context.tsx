@@ -2,17 +2,8 @@
 
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import type { Organization, User } from '@/types';
-import {
-  buildMemberUser,
-  findAccount,
-  makeOrganizationCode,
-  nextEntityId,
-  readAccounts,
-  readSession,
-  writeAccounts,
-  writeSession,
-  type AuthSession,
-} from './mock';
+import { authClient } from '@/lib/auth-client';
+import { ROLE_RANK } from '@/server/permissions';
 
 interface RegisterPayload {
   name: string;
@@ -32,120 +23,96 @@ interface AuthContextType {
   hasPermission: (permissionCode: string) => boolean;
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-function applySession(
-  session: AuthSession,
-  setUser: (user: User | null) => void,
-  setOrganization: (organization: Organization | null) => void
-) {
-  setUser(session.user);
-  setOrganization(session.organization);
-  writeSession(session);
+interface MeResponse {
+  user: { id: string; name: string; email: string };
+  organization: Organization | null;
+  role: string | null;
 }
 
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const { data: session, isPending } = authClient.useSession();
   const [organization, setOrganization] = useState<Organization | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [role, setRole] = useState<string | null>(null);
+  const [orgLoading, setOrgLoading] = useState(true);
+
+  const hasPermission = (permissionCode: string): boolean => {
+    if (!session?.user || !role) return false;
+    // shortcut: rank-based role check (VIEWER+ = rank 0+); upgrade to permission matrix when granular perms needed
+    return (ROLE_RANK[role] ?? -1) >= 0;
+  };
 
   useEffect(() => {
-    // TODO: Integrasikan dengan Better Auth & POST /api/v1/organizations
-    const session = readSession();
-    if (session) {
-      setUser(session.user);
-      setOrganization(session.organization);
+    if (!session?.user) {
+      setOrganization(null);
+      setRole(null);
+      setOrgLoading(false);
+      return;
     }
-    setIsLoading(false);
-  }, []);
+    setOrgLoading(true);
+    fetch('/api/v1/me', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        const data = json?.data as MeResponse | null;
+        setOrganization(data?.organization ?? null);
+        setRole(data?.role ?? null);
+        setOrgLoading(false);
+      })
+      .catch(() => {
+        setOrganization(null);
+        setRole(null);
+        setOrgLoading(false);
+      });
+  }, [session?.user]);
 
   const login = async (email: string, password: string) => {
-    // TODO: Integrasikan dengan Better Auth & POST /api/v1/organizations
-    const normalizedEmail = email.trim().toLowerCase();
-    const account = findAccount(normalizedEmail);
-    if (!account || account.password !== password) {
-      throw new Error('Email atau kata sandi tidak sesuai. Periksa kembali data Anda.');
-    }
-
-    const session: AuthSession = {
-      user: account.user,
-      organization: account.organization,
-    };
-    applySession(session, setUser, setOrganization);
-    return account.user;
+    const result = await authClient.signIn.email({ email, password });
+    if (result.error) throw new Error(result.error.message || 'Login gagal');
+    if (!result.data?.user) throw new Error('Login berhasil tapi sesi tidak ditemukan');
+    return result.data.user as User;
   };
 
   const register = async ({ name, email, password }: RegisterPayload) => {
-    // TODO: Integrasikan dengan Better Auth & POST /api/v1/organizations
-    const accounts = readAccounts();
-    if (findAccount(email)) {
-      throw new Error('Email ini sudah terdaftar. Masuk dengan akun tersebut atau gunakan email lain.');
-    }
-
-    const userRecord = buildMemberUser(name, email, nextEntityId(accounts));
-    const account = {
-      user: userRecord,
-      password,
-      organization: null,
-    };
-    writeAccounts([...accounts, account]);
-
-    const session: AuthSession = { user: userRecord, organization: null };
-    applySession(session, setUser, setOrganization);
-    return userRecord;
+    const result = await authClient.signUp.email({ name, email, password });
+    if (result.error) throw new Error(result.error.message || 'Registrasi gagal');
+    if (!result.data?.user) throw new Error('Registrasi berhasil tapi sesi tidak ditemukan');
+    return result.data.user as User;
   };
 
   const createOrganization = async (name: string) => {
-    // TODO: Integrasikan dengan Better Auth & POST /api/v1/organizations
-    if (!user) {
-      throw new Error('Sesi tidak ditemukan. Masuk kembali untuk membuat organisasi.');
+    const res = await fetch('/api/v1/organizations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ name }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.error?.message || 'Gagal membuat organisasi');
     }
-
-    const accounts = readAccounts();
-    const organizationRecord: Organization = {
-      id: nextEntityId(accounts),
-      name: name.trim(),
-      code: makeOrganizationCode(name),
-      timezone: 'Asia/Jakarta',
-    };
-    const nextUser: User = { ...user, organization_id: organizationRecord.id };
-
-    writeAccounts(
-      accounts.map((account) =>
-        account.user.id === user.id
-          ? { ...account, user: nextUser, organization: organizationRecord }
-          : account
-      )
-    );
-
-    applySession(
-      { user: nextUser, organization: organizationRecord },
-      setUser,
-      setOrganization
-    );
-    return organizationRecord;
+    const json = await res.json();
+    const org = json.data;
+    setOrganization(org);
+    return org;
   };
 
   const logout = async () => {
-    // TODO: Integrasikan dengan Better Auth & POST /api/v1/organizations
-    setUser(null);
+    await authClient.signOut();
     setOrganization(null);
-    writeSession(null);
   };
 
-  const hasPermission = (permissionCode: string): boolean => {
-    if (!user) return false;
-    if (user.roles?.some((role) => role.code === 'admin' || role.name === 'Admin')) return true;
-    return user.permissions?.includes(permissionCode) || false;
-  };
+  const user = session?.user
+    ? { ...session.user, organization_id: organization?.id ?? null }
+    : null;
 
   return (
     <AuthContext.Provider
       value={{
         user,
         organization,
-        isLoading,
-        isAuthenticated: !!user,
+        isLoading: isPending || orgLoading,
+        isAuthenticated: !!session?.user,
         login,
         register,
         createOrganization,

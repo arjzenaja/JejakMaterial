@@ -65,8 +65,8 @@ function writeStore<T>(key: string, data: T[]): void {
   localStorage.setItem(key, JSON.stringify(data));
 }
 
-function nextId<T extends { id: number }>(items: T[]): number {
-  return items.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+function nextId<T extends { id: number | string }>(items: T[]): number {
+  return items.reduce((max, item) => Math.max(max, typeof item.id === 'number' ? item.id : 0), 0) + 1;
 }
 
 function ok<T>(data: T, message = 'OK'): ApiResponse<T> {
@@ -777,7 +777,8 @@ export const settingsService = {
     const roles = getRoles();
     const idx = all.findIndex((u) => u.id === id);
     if (idx === -1) throw new Error('Pengguna tidak ditemukan.');
-    const role = data.role_id ? (roles.find((r) => r.id === data.role_id) ?? all[idx].roles[0]) : all[idx].roles[0];
+    const role = data.role_id ? (roles.find((r) => r.id === data.role_id) ?? all[idx].roles?.[0]) : all[idx].roles?.[0];
+    if (!role) throw new Error('Role tidak ditemukan.');
     all[idx] = {
       ...all[idx],
       ...data,

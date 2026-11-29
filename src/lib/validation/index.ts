@@ -68,3 +68,7 @@ export const periodSchema = z.object({
   from: z.string().date().optional(),
   to: z.string().date().optional(),
 });
+
+export const updateMemberSchema = z.object({
+  role: z.enum(["ADMIN", "MANAGER", "STAFF", "VIEWER"]),
+});

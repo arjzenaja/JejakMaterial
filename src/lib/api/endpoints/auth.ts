@@ -1,4 +1,4 @@
-import { apiClient, fetchCsrfCookie } from '../client';
+import { apiClient } from '../client';
 import type { ApiResponse, User } from '@/types';
 
 export interface LoginPayload {
@@ -13,7 +13,6 @@ export interface LoginResponse {
 
 export const authApi = {
   async login(payload: LoginPayload): Promise<ApiResponse<LoginResponse>> {
-    await fetchCsrfCookie();
     return apiClient<ApiResponse<LoginResponse>>('/auth/login', {
       method: 'POST',
       body: JSON.stringify(payload),

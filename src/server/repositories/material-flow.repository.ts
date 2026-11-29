@@ -40,6 +40,25 @@ export async function getFlowTotalsByRunId(
   return rows.map((r) => ({ flowType: r.flowType, total: r.total ?? "0" }));
 }
 
+export async function listFlowEntries(
+  productionRunId: string,
+  organizationId: string,
+  limit = 50,
+  offset = 0,
+) {
+  return db
+    .select()
+    .from(materialFlowEntries)
+    .where(
+      and(
+        eq(materialFlowEntries.productionRunId, productionRunId),
+        eq(materialFlowEntries.organizationId, organizationId),
+      ),
+    )
+    .limit(limit)
+    .offset(offset);
+}
+
 /**
  * Aggregated MFCA totals for one run in a single query.
  * lossCost = sum(quantity_kg * unit_cost_per_kg) for LOSS entries only (material cost, MVP).

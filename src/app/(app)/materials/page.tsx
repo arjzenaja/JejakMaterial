@@ -12,54 +12,17 @@ import { FormField } from '@/components/forms/FormField';
 import { Modal } from '@/components/feedback/Modal';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { useToast } from '@/components/feedback/Toast';
-import { materialApi } from '@/lib/dummy';
-import { Material, MaterialCategory, Unit } from '@/types';
+import { materialApi, Material } from '@/lib/api/endpoints/materials';
 import { Plus, Edit2, Ban, Eye, Package, FileText, Info } from 'lucide-react';
-
-const FALLBACK_MATERIALS: Material[] = [
-  {
-    id: 1,
-    code: 'BB-001',
-    name: 'Bahan Baku A (Minyak Nabati)',
-    description: 'Bahan baku nabati utama untuk formulasi',
-    is_active: true,
-    category: { id: 1, name: 'Bahan Baku', code: 'BB', is_active: true },
-    base_unit: { id: 1, code: 'kg', name: 'Kilogram', symbol: 'kg' },
-    organization_id: 1,
-  },
-  {
-    id: 2,
-    code: 'BB-002',
-    name: 'Bahan Baku B (Cairan Pelarut)',
-    description: 'Pelarut murni kimiawi',
-    is_active: true,
-    category: { id: 1, name: 'Bahan Baku', code: 'BB', is_active: true },
-    base_unit: { id: 2, code: 'liter', name: 'Liter', symbol: 'L' },
-    organization_id: 1,
-  },
-  {
-    id: 3,
-    code: 'PJ-001',
-    name: 'Produk Alpha (Kemasan 1L)',
-    description: 'Produk jadi siap distribusi',
-    is_active: true,
-    category: { id: 2, name: 'Produk Jadi', code: 'PJ', is_active: true },
-    base_unit: { id: 1, code: 'kg', name: 'Kilogram', symbol: 'kg' },
-    organization_id: 1,
-  },
-];
 
 export default function MaterialManagementPage() {
   const { success, error: toastError } = useToast();
   const [materials, setMaterials] = useState<Material[]>([]);
-  const [categories, setCategories] = useState<MaterialCategory[]>([]);
-  const [units, setUnits] = useState<Unit[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // Filters
   const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('');
 
   // Modals state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -73,9 +36,8 @@ export default function MaterialManagementPage() {
   const [formData, setFormData] = useState({
     code: '',
     name: '',
-    category_id: '',
-    base_unit_id: '',
-    description: '',
+    unit: 'kg',
+    unitCostPerKg: '0',
   });
 
   // Deactivate state
@@ -86,32 +48,11 @@ export default function MaterialManagementPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const [matRes, catRes, unitRes] = await Promise.all([
-        materialApi.list({ search, category_id: selectedCategory ? Number(selectedCategory) : undefined }),
-        materialApi.categories(),
-        materialApi.units(),
-      ]);
-
-      setMaterials(matRes.data && Array.isArray(matRes.data) ? matRes.data : FALLBACK_MATERIALS);
-      setCategories(catRes.data && Array.isArray(catRes.data) ? catRes.data : [
-        { id: 1, name: 'Bahan Baku', code: 'BB', is_active: true },
-        { id: 2, name: 'Produk Jadi', code: 'PJ', is_active: true },
-      ]);
-      setUnits(unitRes.data && Array.isArray(unitRes.data) ? unitRes.data : [
-        { id: 1, code: 'kg', name: 'Kilogram', symbol: 'kg' },
-        { id: 2, code: 'liter', name: 'Liter', symbol: 'L' },
-        { id: 3, code: 'pcs', name: 'Pieces', symbol: 'pcs' },
-      ]);
-    } catch {
-      setMaterials(FALLBACK_MATERIALS);
-      setCategories([
-        { id: 1, name: 'Bahan Baku', code: 'BB', is_active: true },
-        { id: 2, name: 'Produk Jadi', code: 'PJ', is_active: true },
-      ]);
-      setUnits([
-        { id: 1, code: 'kg', name: 'Kilogram', symbol: 'kg' },
-        { id: 2, code: 'liter', name: 'Liter', symbol: 'L' },
-      ]);
+      const materials = await materialApi.list();
+      setMaterials(materials);
+    } catch (err: any) {
+      setError(err.message || 'Gagal memuat data material');
+      setMaterials([]);
     } finally {
       setIsLoading(false);
     }
@@ -119,16 +60,15 @@ export default function MaterialManagementPage() {
 
   useEffect(() => {
     fetchMaterials();
-  }, [search, selectedCategory]);
+  }, []);
 
   const handleOpenCreate = () => {
     setEditingMaterial(null);
     setFormData({
       code: '',
       name: '',
-      category_id: categories[0]?.id ? String(categories[0].id) : '1',
-      base_unit_id: units[0]?.id ? String(units[0].id) : '1',
-      description: '',
+      unit: 'kg',
+      unitCostPerKg: '0',
     });
     setIsModalOpen(true);
   };
@@ -138,9 +78,8 @@ export default function MaterialManagementPage() {
     setFormData({
       code: material.code,
       name: material.name,
-      category_id: String(material.category?.id || material.category_id || '1'),
-      base_unit_id: String(material.base_unit?.id || material.base_unit_id || '1'),
-      description: material.description || '',
+      unit: material.unit,
+      unitCostPerKg: material.unitCostPerKg,
     });
     setIsModalOpen(true);
   };
@@ -152,18 +91,16 @@ export default function MaterialManagementPage() {
       if (editingMaterial) {
         await materialApi.update(editingMaterial.id, {
           name: formData.name,
-          category_id: Number(formData.category_id),
-          base_unit_id: Number(formData.base_unit_id),
-          description: formData.description,
+          unit: formData.unit,
+          unitCostPerKg: formData.unitCostPerKg,
         });
         success('Data material berhasil diperbarui');
       } else {
         await materialApi.create({
           code: formData.code,
           name: formData.name,
-          category_id: Number(formData.category_id),
-          base_unit_id: Number(formData.base_unit_id),
-          description: formData.description,
+          unit: formData.unit,
+          unitCostPerKg: formData.unitCostPerKg,
         });
         success('Material baru berhasil ditambahkan');
       }
@@ -205,39 +142,34 @@ export default function MaterialManagementPage() {
       render: (m) => (
         <div className="flex flex-col">
           <span className="font-medium text-text-primary">{m.name}</span>
-          {m.description && (
-            <span className="text-xs text-text-secondary truncate max-w-xs">
-              {m.description}
-            </span>
-          )}
         </div>
       ),
     },
     {
-      key: 'category',
-      header: 'Kategori',
-      render: (m) => (
-        <span className="text-xs font-medium px-2 py-0.5 rounded bg-brand-100 text-brand-950 border border-emerald-200">
-          {m.category?.name || 'Umum'}
-        </span>
-      ),
-    },
-    {
-      key: 'base_unit',
-      header: 'Satuan Dasar',
+      key: 'unit',
+      header: 'Satuan',
       render: (m) => (
         <span className="text-xs font-medium text-text-secondary">
-          {m.base_unit?.name || m.base_unit?.symbol || 'kg'} ({m.base_unit?.symbol || 'kg'})
+          {m.unit}
         </span>
       ),
     },
     {
-      key: 'is_active',
+      key: 'unitCostPerKg',
+      header: 'Biaya/kg',
+      render: (m) => (
+        <span className="text-xs font-medium text-text-secondary">
+          Rp {parseFloat(m.unitCostPerKg).toLocaleString('id-ID')}
+        </span>
+      ),
+    },
+    {
+      key: 'isActive',
       header: 'Status',
       render: (m) => (
         <StatusBadge
-          status={m.is_active ? 'active' : 'inactive'}
-          label={m.is_active ? 'Aktif' : 'Nonaktif'}
+          status={m.isActive ? 'active' : 'inactive'}
+          label={m.isActive ? 'Aktif' : 'Nonaktif'}
         />
       ),
     },
@@ -266,7 +198,7 @@ export default function MaterialManagementPage() {
             <Edit2 className="h-3.5 w-3.5" />
             <span className="text-xs">Ubah</span>
           </Button>
-          {m.is_active && (
+          {m.isActive && (
             <Button
               variant="ghost"
               size="sm"
@@ -312,17 +244,6 @@ export default function MaterialManagementPage() {
           onSearchChange={setSearch}
           className="flex-1 max-w-none"
         />
-
-        <div className="w-full sm:w-56">
-          <SelectField
-            options={[
-              { value: '', label: 'Semua Kategori' },
-              ...categories.map((c) => ({ value: c.id, label: c.name })),
-            ]}
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-          />
-        </div>
       </div>
 
       {/* Material Data Table */}
@@ -367,33 +288,26 @@ export default function MaterialManagementPage() {
             </FormField>
 
             <div className="grid grid-cols-2 gap-3">
-              <FormField label="Kategori" required>
-                <SelectField
-                  options={categories.map((c) => ({ value: c.id, label: c.name }))}
-                  value={formData.category_id}
-                  onChange={(e) => setFormData({ ...formData, category_id: e.target.value })}
+              <FormField label="Satuan" required hint="Contoh: kg, liter, pcs">
+                <Input
+                  placeholder="kg"
+                  value={formData.unit}
+                  onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
                   required
                 />
               </FormField>
 
-              <FormField label="Satuan Dasar" required>
-                <SelectField
-                  options={units.map((u) => ({ value: u.id, label: `${u.name} (${u.symbol})` }))}
-                  value={formData.base_unit_id}
-                  onChange={(e) => setFormData({ ...formData, base_unit_id: e.target.value })}
+              <FormField label="Biaya per kg" required hint="Dalam Rupiah">
+                <Input
+                  type="number"
+                  step="0.01"
+                  placeholder="0"
+                  value={formData.unitCostPerKg}
+                  onChange={(e) => setFormData({ ...formData, unitCostPerKg: e.target.value })}
                   required
                 />
               </FormField>
             </div>
-
-            <FormField label="Deskripsi / Catatan">
-              <textarea
-                className="flex w-full rounded-input border border-border bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 min-h-[80px] transition-colors"
-                placeholder="Keterangan spesifikasi atau standar kualitas..."
-                value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              />
-            </FormField>
           </div>
 
           <div className="flex justify-end gap-2 pt-3 border-t border-border">
@@ -445,8 +359,8 @@ export default function MaterialManagementPage() {
               </div>
 
               <StatusBadge
-                status={previewMaterial.is_active ? 'active' : 'inactive'}
-                label={previewMaterial.is_active ? 'Aktif' : 'Nonaktif'}
+                status={previewMaterial.isActive ? 'active' : 'inactive'}
+                label={previewMaterial.isActive ? 'Aktif' : 'Nonaktif'}
               />
             </div>
 
@@ -454,40 +368,19 @@ export default function MaterialManagementPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="p-3 rounded-card border border-border bg-surface">
                 <span className="text-xs font-medium text-text-secondary block mb-1">
-                  Kategori
+                  Satuan
                 </span>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-text-primary">
-                    {previewMaterial.category?.name || 'Umum'}
-                  </span>
-                  {previewMaterial.category?.code && (
-                    <span className="text-xs px-1.5 py-0.5 rounded bg-neutral-100 text-text-secondary font-mono border border-border">
-                      {previewMaterial.category.code}
-                    </span>
-                  )}
-                </div>
+                <span className="text-sm font-semibold text-text-primary">
+                  {previewMaterial.unit}
+                </span>
               </div>
 
               <div className="p-3 rounded-card border border-border bg-surface">
                 <span className="text-xs font-medium text-text-secondary block mb-1">
-                  Satuan Dasar (Base Unit)
+                  Biaya per kg
                 </span>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-text-primary">
-                    {previewMaterial.base_unit?.name || previewMaterial.base_unit?.symbol || 'Kilogram'}
-                  </span>
-                  <span className="text-xs px-1.5 py-0.5 rounded bg-neutral-100 text-text-secondary font-mono border border-border">
-                    {previewMaterial.base_unit?.symbol || 'kg'}
-                  </span>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-card border border-border bg-surface">
-                <span className="text-xs font-medium text-text-secondary block mb-1">
-                  Organisasi / Tenant
-                </span>
-                <span className="text-sm font-medium text-text-primary">
-                  Organisasi #{previewMaterial.organization_id || 1}
+                <span className="text-sm font-semibold text-text-primary">
+                  Rp {parseFloat(previewMaterial.unitCostPerKg).toLocaleString('id-ID')}
                 </span>
               </div>
 
@@ -496,28 +389,11 @@ export default function MaterialManagementPage() {
                   Status Operasional
                 </span>
                 <span className="text-sm font-medium text-text-primary">
-                  {previewMaterial.is_active
+                  {previewMaterial.isActive
                     ? 'Tersedia untuk transaksi & BOM'
                     : 'Dinonaktifkan (arsip historis)'}
                 </span>
               </div>
-            </div>
-
-            {/* Description Card */}
-            <div className="p-3.5 rounded-card border border-border bg-surface">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-text-secondary mb-1.5">
-                <FileText className="h-3.5 w-3.5" />
-                <span>Deskripsi / Catatan Tambahan</span>
-              </div>
-              {previewMaterial.description ? (
-                <p className="text-sm text-text-primary whitespace-pre-wrap leading-relaxed">
-                  {previewMaterial.description}
-                </p>
-              ) : (
-                <p className="text-xs text-text-secondary italic">
-                  Tidak ada deskripsi atau catatan khusus untuk material ini.
-                </p>
-              )}
             </div>
 
             {/* Modal Footer */}

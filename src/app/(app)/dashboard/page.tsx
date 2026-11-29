@@ -6,30 +6,21 @@ import { MetricCard } from '@/components/data-display/MetricCard';
 import { DateRangeFilter } from '@/components/forms/DateRangeFilter';
 import { LoadingState } from '@/components/data-display/LoadingState';
 import { ErrorState } from '@/components/data-display/ErrorState';
-import { dashboardApi, movementApi } from '@/lib/dummy';
+import { dashboardApi, DashboardSummary } from '@/lib/api/endpoints/dashboard';
 import { StatusBadge } from '@/components/data-display/StatusBadge';
-import { formatDate, getMovementTypeLabel } from '@/lib/utils';
-import { TrendLineChart } from '@/components/data-display/TrendLineChart';
+import { formatDate } from '@/lib/utils';
 import {
   Package,
-  ArrowLeftRight,
   Factory,
   AlertCircle,
   TrendingUp,
-  Layers,
   Scale,
-  Lightbulb,
-  CheckCircle2,
-  ShieldCheck,
-  Activity,
 } from 'lucide-react';
 
 export default function DashboardPage() {
   const [startDate, setStartDate] = useState('2026-11-01');
   const [endDate, setEndDate] = useState('2026-11-30');
-  const [summary, setSummary] = useState<any>(null);
-  const [trends, setTrends] = useState<any[]>([]);
-  const [recentMovements, setRecentMovements] = useState<any[]>([]);
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,15 +28,8 @@ export default function DashboardPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const [sumRes, trendRes, movRes] = await Promise.all([
-        dashboardApi.summary(),
-        dashboardApi.trends({ days: 7 }),
-        movementApi.list({ per_page: 5 }),
-      ]);
-
-      if (sumRes.data) setSummary(sumRes.data);
-      if (trendRes.data?.trends) setTrends(trendRes.data.trends);
-      if (movRes.data) setRecentMovements(Array.isArray(movRes.data) ? movRes.data : []);
+      const data = await dashboardApi.summary({ from: startDate, to: endDate });
+      setSummary(data);
     } catch (err: any) {
       setError(err.message || 'Gagal memuat data dashboard');
     } finally {
@@ -87,177 +71,65 @@ export default function DashboardPage() {
           {/* KPI Metrics Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <MetricCard
-              title="Total Master Material"
-              value={summary?.total_materials?.value ?? 3}
-              unit={summary?.total_materials?.unit ?? 'item'}
-              description={`${summary?.total_materials?.active ?? 3} aktif digunakan`}
+              title="Total Input Material"
+              value={summary?.totalInputKg ?? 0}
+              unit="kg"
+              description="Material masuk produksi"
               icon={<Package className="h-5 w-5" />}
-              trend={{ value: 12, isPositive: true }}
             />
             <MetricCard
-              title="Pergerakan Hari Ini"
-              value={summary?.movements_today?.value ?? 4}
-              unit={summary?.movements_today?.unit ?? 'transaksi'}
-              description="Aktivitas penerimaan & pengeluaran"
-              icon={<ArrowLeftRight className="h-5 w-5" />}
-              trend={{ value: 8, isPositive: true }}
-            />
-            <MetricCard
-              title="Batch Produksi Berjalan"
-              value={summary?.active_production?.value ?? 2}
-              unit={summary?.active_production?.unit ?? 'batch'}
-              description="Lantai produksi aktif"
+              title="Total Produk Jadi"
+              value={summary?.totalProductKg ?? 0}
+              unit="kg"
+              description="Output produksi"
               icon={<Factory className="h-5 w-5" />}
             />
             <MetricCard
-              title="Total Pergerakan Periode"
-              value={summary?.total_movements?.value ?? 12}
-              unit={summary?.total_movements?.unit ?? 'transaksi'}
-              description="Tercatat dalam sistem"
+              title="Total Loss Material"
+              value={summary?.totalLossKg ?? 0}
+              unit="kg"
+              description="Material hilang/terbuang"
+              icon={<AlertCircle className="h-5 w-5" />}
+            />
+            <MetricCard
+              title="Batch Produksi"
+              value={summary?.productionRuns ?? 0}
+              unit="run"
+              description="Total run dalam periode"
               icon={<TrendingUp className="h-5 w-5" />}
-              trend={{ value: 5, isPositive: true }}
             />
           </div>
 
-          {/* Charts and Quick Info Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Trend Chart (2 columns) */}
-            <div className="lg:col-span-2 rounded-card border border-border bg-surface p-5 shadow-xs">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h3 className="text-sm font-semibold text-text-primary">
-                    Tren Transaksi Pergerakan Material
-                  </h3>
-                  <span className="text-xs text-text-secondary">
-                    Volume pergerakan harian 7 hari terakhir
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs text-brand-700 font-medium">
-                    <span className="w-2.5 h-2.5 rounded-full bg-brand-700" />
-                    Transaksi Material
-                  </span>
-                </div>
-              </div>
-
-              <div className="w-full">
-                <TrendLineChart data={trends} height={240} />
-              </div>
-            </div>
-
-            {/* Status Quick Card */}
-            <div className="rounded-card border border-border bg-surface p-5 shadow-xs flex flex-col justify-between">
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <Activity className="h-4 w-4 text-brand-700 shrink-0" />
-                  <h3 className="text-sm font-semibold text-text-primary">
-                    Status Sistem & Kualitas Data
-                  </h3>
-                </div>
-                <span className="text-xs text-text-secondary">
-                  Parameter kesiapan audit MFCA
-                </span>
-
-                <div className="mt-4 space-y-3">
-                  <div className="flex items-center justify-between p-3 rounded-input bg-canvas border border-border">
-                    <div className="flex items-center gap-2">
-                      <Layers className="h-4 w-4 text-brand-700 shrink-0" />
-                      <span className="text-xs font-medium text-text-primary">
-                        Metode MFCA
-                      </span>
-                    </div>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                      v1-approved
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between p-3 rounded-input bg-canvas border border-border">
-                    <div className="flex items-center gap-2">
-                      <Scale className="h-4 w-4 text-brand-700 shrink-0" />
-                      <span className="text-xs font-medium text-text-primary">
-                        Rekonsiliasi Saldo
-                      </span>
-                    </div>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                      Sinkron
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between p-3 rounded-input bg-canvas border border-border">
-                    <div className="flex items-center gap-2">
-                      <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
-                      <span className="text-xs font-medium text-text-primary">
-                        Stok Negatif
-                      </span>
-                    </div>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50/80 px-2.5 py-0.5 rounded-full border border-emerald-200/80">
-                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                      0 Ditemukan
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 p-3 rounded-input bg-brand-100/70 border border-emerald-200 flex items-start gap-2.5">
-                <Lightbulb className="h-4 w-4 text-brand-700 shrink-0 mt-0.5" />
-                <span className="text-xs text-brand-950 font-medium leading-relaxed">
-                  Seluruh data KPI dihitung otomatis dari transaksi fisik gudang dan catatan produksi yang terotorisasi.
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Recent Movements Table */}
-          <div className="rounded-card border border-border bg-surface p-5 shadow-xs">
-            <div className="flex items-center justify-between mb-4">
-              <div>
+          {/* MFCA Summary Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="rounded-card border border-border bg-surface p-5 shadow-xs">
+              <div className="flex items-center justify-between mb-3">
                 <h3 className="text-sm font-semibold text-text-primary">
-                  Pergerakan Material Terakhir
+                  Material Efficiency
                 </h3>
-                <span className="text-xs text-text-secondary">
-                  5 transaksi fisik terbaru yang dicatat
-                </span>
+                <Scale className="h-5 w-5 text-brand-700" />
               </div>
+              <div className="text-3xl font-bold text-text-primary">
+                {summary?.materialEfficiency?.toFixed(1) ?? '0.0'}%
+              </div>
+              <p className="text-xs text-text-secondary mt-1">
+                Rasio produk terhadap input material
+              </p>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm text-text-primary border-collapse">
-                <thead>
-                  <tr className="border-b border-border bg-canvas/60 text-xs font-semibold text-text-secondary">
-                    <th className="px-4 py-2.5">No. Transaksi</th>
-                    <th className="px-4 py-2.5">Jenis</th>
-                    <th className="px-4 py-2.5">Tanggal</th>
-                    <th className="px-4 py-2.5">Item & Jumlah</th>
-                    <th className="px-4 py-2.5">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {recentMovements.map((m) => (
-                    <tr key={m.id} className="hover:bg-neutral-50/70 transition-colors">
-                      <td className="px-4 py-3 font-medium text-xs text-brand-700">
-                        {m.movement_number}
-                      </td>
-                      <td className="px-4 py-3 text-xs font-medium">
-                        {getMovementTypeLabel(m.movement_type)}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-text-secondary">
-                        {formatDate(m.movement_date)}
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        {m.lines?.[0]?.material?.name || '-'}{' '}
-                        <strong className="text-text-primary">
-                          {m.lines?.[0]?.quantity || 0} {m.lines?.[0]?.unit?.symbol || ''}
-                        </strong>
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge status={m.status} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="rounded-card border border-border bg-surface p-5 shadow-xs">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-semibold text-text-primary">
+                  Material Loss Rate
+                </h3>
+                <AlertCircle className="h-5 w-5 text-rose-600" />
+              </div>
+              <div className="text-3xl font-bold text-rose-600">
+                {summary?.materialLossRate?.toFixed(1) ?? '0.0'}%
+              </div>
+              <p className="text-xs text-text-secondary mt-1">
+                Biaya loss: Rp {summary?.materialLossCostIdr?.toLocaleString('id-ID') ?? '0'}
+              </p>
             </div>
           </div>
         </div>

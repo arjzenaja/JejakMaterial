@@ -1,75 +1,66 @@
 import { apiClient } from '../client';
-import type { ApiResponse, Material, MaterialCategory, Unit } from '@/types';
+
+export interface Material {
+  id: string;
+  organizationId: string;
+  code: string;
+  name: string;
+  unit: string;
+  unitCostPerKg: string;
+  isActive: boolean;
+  createdAt: string;
+}
 
 export interface MaterialListParams {
-  page?: number;
-  per_page?: number;
-  search?: string;
-  category_id?: number | string;
-  is_active?: boolean | string;
+  limit?: number;
+  offset?: number;
 }
 
 export interface CreateMaterialPayload {
   code: string;
   name: string;
-  category_id: number;
-  base_unit_id: number;
-  description?: string;
-  is_active?: boolean;
+  unit: string;
+  unitCostPerKg: string;
 }
 
 export interface UpdateMaterialPayload {
   code?: string;
   name?: string;
-  category_id?: number;
-  base_unit_id?: number;
-  description?: string;
-  is_active?: boolean;
+  unit?: string;
+  unitCostPerKg?: string;
 }
 
 export const materialsApi = {
-  async list(params?: MaterialListParams): Promise<ApiResponse<Material[]>> {
-    return apiClient<ApiResponse<Material[]>>('/materials', {
+  async list(params?: MaterialListParams): Promise<Material[]> {
+    return apiClient<Material[]>('/materials', {
       method: 'GET',
-      params: params as Record<string, string | number | boolean>,
+      params: params as Record<string, string | number>,
     });
   },
 
-  async get(id: number | string): Promise<ApiResponse<Material>> {
-    return apiClient<ApiResponse<Material>>(`/materials/${id}`, {
+  async get(id: string): Promise<Material> {
+    return apiClient<Material>(`/materials/${id}`, {
       method: 'GET',
     });
   },
 
-  async create(data: CreateMaterialPayload): Promise<ApiResponse<Material>> {
-    return apiClient<ApiResponse<Material>>('/materials', {
+  async create(data: CreateMaterialPayload): Promise<Material> {
+    return apiClient<Material>('/materials', {
       method: 'POST',
       body: JSON.stringify(data),
     });
   },
 
-  async update(id: number | string, data: UpdateMaterialPayload): Promise<ApiResponse<Material>> {
-    return apiClient<ApiResponse<Material>>(`/materials/${id}`, {
-      method: 'PUT',
+  async update(id: string, data: UpdateMaterialPayload): Promise<Material> {
+    return apiClient<Material>(`/materials/${id}`, {
+      method: 'PATCH',
       body: JSON.stringify(data),
     });
   },
 
-  async deactivate(id: number | string): Promise<ApiResponse<Material>> {
-    return apiClient<ApiResponse<Material>>(`/materials/${id}/deactivate`, {
-      method: 'PATCH',
-    });
-  },
-
-  async categories(): Promise<ApiResponse<MaterialCategory[]>> {
-    return apiClient<ApiResponse<MaterialCategory[]>>('/materials/categories', {
-      method: 'GET',
-    });
-  },
-
-  async units(): Promise<ApiResponse<Unit[]>> {
-    return apiClient<ApiResponse<Unit[]>>('/materials/units', {
-      method: 'GET',
+  async deactivate(id: string): Promise<Material> {
+    return apiClient<Material>(`/materials/${id}`, {
+      method: 'DELETE',
     });
   },
 };
