@@ -14,15 +14,15 @@ import { GitBranch, AlertTriangle, ArrowRight, CheckCircle2, ShieldAlert } from 
 
 const FALLBACK_FLOWS: MaterialFlow[] = [
   {
-    id: 1,
+    id: "1",
     flow_type: 'input_consumption',
     quantity: '70.000000',
-    unit: { id: 1, code: 'kg', name: 'Kilogram', symbol: 'kg' },
+    unit: { id: "1", code: 'kg', name: 'Kilogram', symbol: 'kg' },
     source_entity_type: 'ProductionRecord',
-    source_entity_id: 1,
+    source_entity_id: "1",
     calculation_version: 'v1.0',
     production_record: {
-      id: 1,
+      id: "1",
       production_number: 'PRD-20261118-001',
       process_code: 'PROC-FORMULASI-A',
       production_date: '2026-11-18T10:00:00Z',
@@ -32,15 +32,15 @@ const FALLBACK_FLOWS: MaterialFlow[] = [
     },
   },
   {
-    id: 2,
+    id: "2",
     flow_type: 'positive_product_output',
     quantity: '65.000000',
-    unit: { id: 1, code: 'kg', name: 'Kilogram', symbol: 'kg' },
+    unit: { id: "1", code: 'kg', name: 'Kilogram', symbol: 'kg' },
     source_entity_type: 'ProductionRecord',
-    source_entity_id: 1,
+    source_entity_id: "1",
     calculation_version: 'v1.0',
     production_record: {
-      id: 1,
+      id: "1",
       production_number: 'PRD-20261118-001',
       process_code: 'PROC-FORMULASI-A',
       production_date: '2026-11-18T10:00:00Z',
@@ -53,22 +53,22 @@ const FALLBACK_FLOWS: MaterialFlow[] = [
 
 const FALLBACK_LOSSES: MaterialLoss[] = [
   {
-    id: 1,
+    id: "1",
     loss_category: 'Sludge & Residu Pengadukan',
     quantity: '5.000000',
-    unit: { id: 1, code: 'kg', name: 'Kilogram', symbol: 'kg' },
+    unit: { id: "1", code: 'kg', name: 'Kilogram', symbol: 'kg' },
     valuation_amount: '75000.00',
     method_version: 'approved-loss-v1',
-    production_record_id: 1,
+    production_record_id: "1",
   },
   {
-    id: 2,
+    id: "2",
     loss_category: 'Penyusutan Evaporasi Fisik',
     quantity: '1.200000',
-    unit: { id: 2, code: 'liter', name: 'Liter', symbol: 'L' },
+    unit: { id: "2", code: 'liter', name: 'Liter', symbol: 'L' },
     valuation_amount: '26400.00',
     method_version: 'approved-loss-v1',
-    production_record_id: 1,
+    production_record_id: "1",
   },
 ];
 

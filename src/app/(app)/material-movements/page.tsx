@@ -21,61 +21,61 @@ import { Plus, Eye, CheckCircle2, RotateCcw, Trash2 } from 'lucide-react';
 
 const FALLBACK_MOVEMENTS: MaterialMovement[] = [
   {
-    id: 1,
+    id: "1",
     movement_number: 'MOV-20261118-001',
     movement_type: 'receipt',
     movement_date: '2026-11-18T09:00:00Z',
     status: 'posted',
-    created_by: 1,
+    created_by: "1",
     posted_at: '2026-11-18T09:05:00Z',
     lines: [
       {
-        id: 1,
-        material: { id: 1, code: 'BB-001', name: 'Bahan Baku A', description: null, is_active: true, category: { id: 1, name: 'Bahan Baku', code: 'BB', is_active: true }, base_unit: { id: 1, code: 'kg', name: 'Kilogram', symbol: 'kg' }, organization_id: 1 },
+        id: "1",
+        material: { id: "1", code: 'BB-001', name: 'Bahan Baku A', description: null, is_active: true, category: { id: "1", name: 'Bahan Baku', code: 'BB', is_active: true }, base_unit: { id: "1", code: 'kg', name: 'Kilogram', symbol: 'kg' }, organization_id: "1" },
         quantity: '125.000000',
-        unit: { id: 1, code: 'kg', name: 'Kilogram', symbol: 'kg' },
+        unit: { id: "1", code: 'kg', name: 'Kilogram', symbol: 'kg' },
         from_location: null,
-        to_location: { id: 1, code: 'GU', name: 'Gudang Utama', location_type: 'warehouse', is_active: true },
+        to_location: { id: "1", code: 'GU', name: 'Gudang Utama', location_type: 'warehouse', is_active: true },
         unit_cost: '15000.00',
       },
     ],
   },
   {
-    id: 2,
+    id: "2",
     movement_number: 'MOV-20261118-002',
     movement_type: 'issue',
     movement_date: '2026-11-18T14:30:00Z',
     status: 'posted',
-    created_by: 1,
+    created_by: "1",
     posted_at: '2026-11-18T14:35:00Z',
     lines: [
       {
-        id: 2,
-        material: { id: 2, code: 'BB-002', name: 'Bahan Baku B', description: null, is_active: true, category: { id: 1, name: 'Bahan Baku', code: 'BB', is_active: true }, base_unit: { id: 2, code: 'liter', name: 'Liter', symbol: 'L' }, organization_id: 1 },
+        id: "2",
+        material: { id: "2", code: 'BB-002', name: 'Bahan Baku B', description: null, is_active: true, category: { id: "1", name: 'Bahan Baku', code: 'BB', is_active: true }, base_unit: { id: "2", code: 'liter', name: 'Liter', symbol: 'L' }, organization_id: "1" },
         quantity: '40.000000',
-        unit: { id: 2, code: 'liter', name: 'Liter', symbol: 'L' },
-        from_location: { id: 1, code: 'GU', name: 'Gudang Utama', location_type: 'warehouse', is_active: true },
-        to_location: { id: 2, code: 'LP', name: 'Lantai Produksi', location_type: 'production', is_active: true },
+        unit: { id: "2", code: 'liter', name: 'Liter', symbol: 'L' },
+        from_location: { id: "1", code: 'GU', name: 'Gudang Utama', location_type: 'warehouse', is_active: true },
+        to_location: { id: "2", code: 'LP', name: 'Lantai Produksi', location_type: 'production', is_active: true },
         unit_cost: '22000.00',
       },
     ],
   },
   {
-    id: 3,
+    id: "3",
     movement_number: 'MOV-20261119-003',
     movement_type: 'receipt',
     movement_date: '2026-11-19T08:00:00Z',
     status: 'draft',
-    created_by: 1,
+    created_by: "1",
     posted_at: null,
     lines: [
       {
-        id: 3,
-        material: { id: 1, code: 'BB-001', name: 'Bahan Baku A', description: null, is_active: true, category: { id: 1, name: 'Bahan Baku', code: 'BB', is_active: true }, base_unit: { id: 1, code: 'kg', name: 'Kilogram', symbol: 'kg' }, organization_id: 1 },
+        id: "3",
+        material: { id: "1", code: 'BB-001', name: 'Bahan Baku A', description: null, is_active: true, category: { id: "1", name: 'Bahan Baku', code: 'BB', is_active: true }, base_unit: { id: "1", code: 'kg', name: 'Kilogram', symbol: 'kg' }, organization_id: "1" },
         quantity: '75.000000',
-        unit: { id: 1, code: 'kg', name: 'Kilogram', symbol: 'kg' },
+        unit: { id: "1", code: 'kg', name: 'Kilogram', symbol: 'kg' },
         from_location: null,
-        to_location: { id: 1, code: 'GU', name: 'Gudang Utama', location_type: 'warehouse', is_active: true },
+        to_location: { id: "1", code: 'GU', name: 'Gudang Utama', location_type: 'warehouse', is_active: true },
         unit_cost: '15000.00',
       },
     ],
@@ -143,14 +143,14 @@ export default function MaterialMovementsPage() {
       setMaterials(matRes.data && Array.isArray(matRes.data) ? matRes.data : []);
       setUnits(unitRes.data && Array.isArray(unitRes.data) ? unitRes.data : []);
       setLocations(locRes.data && Array.isArray(locRes.data) ? locRes.data : [
-        { id: 1, code: 'GU', name: 'Gudang Utama', location_type: 'warehouse', is_active: true },
-        { id: 2, code: 'LP', name: 'Lantai Produksi', location_type: 'production', is_active: true },
+        { id: "1", code: 'GU', name: 'Gudang Utama', location_type: 'warehouse', is_active: true },
+        { id: "2", code: 'LP', name: 'Lantai Produksi', location_type: 'production', is_active: true },
       ]);
     } catch {
       setMovements(FALLBACK_MOVEMENTS);
       setLocations([
-        { id: 1, code: 'GU', name: 'Gudang Utama', location_type: 'warehouse', is_active: true },
-        { id: 2, code: 'LP', name: 'Lantai Produksi', location_type: 'production', is_active: true },
+        { id: "1", code: 'GU', name: 'Gudang Utama', location_type: 'warehouse', is_active: true },
+        { id: "2", code: 'LP', name: 'Lantai Produksi', location_type: 'production', is_active: true },
       ]);
     } finally {
       setIsLoading(false);

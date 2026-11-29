@@ -110,7 +110,7 @@ export default function DashboardPage() {
                 <Scale className="h-5 w-5 text-brand-700" />
               </div>
               <div className="text-3xl font-bold text-text-primary">
-                {summary?.materialEfficiency?.toFixed(1) ?? '0.0'}%
+                {Number(summary?.materialEfficiency ?? 0).toFixed(1)}%
               </div>
               <p className="text-xs text-text-secondary mt-1">
                 Rasio produk terhadap input material
@@ -125,10 +125,10 @@ export default function DashboardPage() {
                 <AlertCircle className="h-5 w-5 text-rose-600" />
               </div>
               <div className="text-3xl font-bold text-rose-600">
-                {summary?.materialLossRate?.toFixed(1) ?? '0.0'}%
+                {Number(summary?.materialLossRate ?? 0).toFixed(1)}%
               </div>
               <p className="text-xs text-text-secondary mt-1">
-                Biaya loss: Rp {summary?.materialLossCostIdr?.toLocaleString('id-ID') ?? '0'}
+                Biaya loss: Rp {Number(summary?.materialLossCostIdr ?? 0).toLocaleString('id-ID')}
               </p>
             </div>
           </div>

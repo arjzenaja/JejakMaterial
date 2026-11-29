@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import type { Organization, User } from '@/types';
 import { authClient } from '@/lib/auth-client';
+import { hasPermission as checkPermission } from "@/lib/roles";
 import { ROLE_RANK } from '@/server/permissions';
 
 interface RegisterPayload {
@@ -14,6 +15,7 @@ interface RegisterPayload {
 interface AuthContextType {
   user: User | null;
   organization: Organization | null;
+  role: string | null;
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<User>;
@@ -38,9 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [orgLoading, setOrgLoading] = useState(true);
 
   const hasPermission = (permissionCode: string): boolean => {
-    if (!session?.user || !role) return false;
-    // shortcut: rank-based role check (VIEWER+ = rank 0+); upgrade to permission matrix when granular perms needed
-    return (ROLE_RANK[role] ?? -1) >= 0;
+    return checkPermission(role, permissionCode);
   };
 
   useEffect(() => {
@@ -94,6 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const json = await res.json();
     const org = json.data;
     setOrganization(org);
+    setRole('OWNER'); // Backend always creates OWNER membership
     return org;
   };
 
@@ -111,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         organization,
+        role,
         isLoading: isPending || orgLoading,
         isAuthenticated: !!session?.user,
         login,

@@ -1,12 +1,12 @@
 import { apiClient } from '../client';
 
 export interface DashboardSummary {
-  totalInputKg: number;
-  totalProductKg: number;
-  totalLossKg: number;
-  materialEfficiency: number;
-  materialLossRate: number;
-  materialLossCostIdr: number;
+  totalInputKg: string;
+  totalProductKg: string;
+  totalLossKg: string;
+  materialEfficiency: string;
+  materialLossRate: string;
+  materialLossCostIdr: string;
   productionRuns: number;
 }
 

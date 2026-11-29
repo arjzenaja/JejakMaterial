@@ -39,7 +39,7 @@ import { cn } from '@/lib/utils';
 
 const FALLBACK_REPORTS: Report[] = [
   {
-    id: 1,
+    id: "1",
     report_type: 'Laporan Rekonsiliasi Keseimbangan Material',
     parameters: { from: '2026-11-01', to: '2026-11-30' },
     generated_at: '2026-11-19T09:00:00Z',
@@ -47,7 +47,7 @@ const FALLBACK_REPORTS: Report[] = [
     file_path: 'reports/balance_report_20261119.pdf',
   },
   {
-    id: 2,
+    id: "2",
     report_type: 'Laporan Akuntansi Biaya MFCA ISO 14051',
     parameters: { from: '2026-11-01', to: '2026-11-30', method: 'v1-approved' },
     generated_at: '2026-11-19T10:45:00Z',
@@ -58,34 +58,34 @@ const FALLBACK_REPORTS: Report[] = [
 
 const FALLBACK_AUDIT_LOGS: AuditLog[] = [
   {
-    id: 1,
+    id: "1",
     action: 'mfca.run',
     entity_type: 'MfcaAnalysis',
-    entity_id: 1,
-    actor_user_id: 1,
+    entity_id: "1",
+    actor_user_id: "1",
     ip_address: '127.0.0.1',
     created_at: '2026-11-19T10:30:00Z',
-    user: { id: 1, name: 'Admin Demo', email: 'admin@demo.com', is_active: true, organization_id: 1, permissions: [], roles: [] },
+    user: { id: "1", name: 'Admin Demo', email: 'admin@demo.com', is_active: true, organization_id: "1", permissions: [], roles: [] },
   },
   {
-    id: 2,
+    id: "2",
     action: 'movement.post',
     entity_type: 'MaterialMovement',
-    entity_id: 1,
-    actor_user_id: 1,
+    entity_id: "1",
+    actor_user_id: "1",
     ip_address: '127.0.0.1',
     created_at: '2026-11-18T09:05:00Z',
-    user: { id: 1, name: 'Admin Demo', email: 'admin@demo.com', is_active: true, organization_id: 1, permissions: [], roles: [] },
+    user: { id: "1", name: 'Admin Demo', email: 'admin@demo.com', is_active: true, organization_id: "1", permissions: [], roles: [] },
   },
   {
-    id: 3,
+    id: "3",
     action: 'material.create',
     entity_type: 'Material',
-    entity_id: 3,
-    actor_user_id: 1,
+    entity_id: "3",
+    actor_user_id: "1",
     ip_address: '127.0.0.1',
     created_at: '2026-11-18T08:00:00Z',
-    user: { id: 1, name: 'Admin Demo', email: 'admin@demo.com', is_active: true, organization_id: 1, permissions: [], roles: [] },
+    user: { id: "1", name: 'Admin Demo', email: 'admin@demo.com', is_active: true, organization_id: "1", permissions: [], roles: [] },
   },
 ];
 
@@ -260,7 +260,7 @@ export default function ReportsExecutiveAuditPage() {
 
       // Add to local state list
       const newReport: Report = {
-        id: Date.now(),
+        id: `${Date.now()}`,
         report_type: reportFormData.report_type,
         parameters: { from: reportFormData.from, to: reportFormData.to },
         generated_at: new Date().toISOString(),

@@ -35,9 +35,17 @@ export default function UsersPage() {
   const fetchData = async () => {
     setIsLoading(true);
     try {
-      const [m, i] = await Promise.all([userApi.list(), userApi.listInvitations()]);
-      setMembers(m);
-      setInvitations(i);
+      const results = await Promise.allSettled([userApi.list(), userApi.listInvitations()]);
+      const [membersResult, invitationsResult] = results;
+      
+      if (membersResult.status === 'fulfilled') {
+        setMembers(membersResult.value);
+      }
+      if (invitationsResult.status === 'fulfilled') {
+        setInvitations(invitationsResult.value);
+      } else {
+        setInvitations([]);
+      }
     } catch (err: any) {
       toastError(err.message || 'Gagal memuat data pengguna');
     } finally {

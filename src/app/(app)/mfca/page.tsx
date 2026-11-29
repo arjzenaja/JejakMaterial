@@ -5,24 +5,17 @@ import { AppShell } from '@/components/layout/AppShell';
 import { DataTable, Column } from '@/components/data-display/DataTable';
 import { StatusBadge } from '@/components/data-display/StatusBadge';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { SelectField } from '@/components/forms/SelectField';
 import { DatePicker } from '@/components/forms/DatePicker';
-import { FormField } from '@/components/forms/FormField';
-import { Modal } from '@/components/feedback/Modal';
 import { useToast } from '@/components/feedback/Toast';
 import { reportApi, MfcaReportRow } from '@/lib/api/endpoints/reports';
-import { formatDate, formatNumber } from '@/lib/utils';
-import { Eye, Download, PieChart, FileText } from 'lucide-react';
+import { formatDate } from '@/lib/utils';
+import { Download } from 'lucide-react';
 
 export default function MfcaAnalysisPage() {
   const { success, error: toastError } = useToast();
   const [analyses, setAnalyses] = useState<MfcaReportRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  // Modals
-  const [viewingAnalysis, setViewingAnalysis] = useState<MfcaReportRow | null>(null);
 
   // Filter
   const [startDate, setStartDate] = useState('2026-11-01');
@@ -59,10 +52,6 @@ export default function MfcaAnalysisPage() {
 
   useEffect(() => {
     fetchAnalyses();
-  }, []);
-
-  useEffect(() => {
-    fetchAnalyses();
   }, [startDate, endDate]);
 
   const columns: Column<MfcaReportRow>[] = [
@@ -94,7 +83,7 @@ export default function MfcaAnalysisPage() {
       header: 'Efisiensi Material',
       render: (a) => (
         <span className="text-xs font-semibold text-brand-700">
-          {a.materialEfficiency.toFixed(1)}%
+          {Number(a.materialEfficiency).toFixed(1)}%
         </span>
       ),
     },
@@ -103,7 +92,7 @@ export default function MfcaAnalysisPage() {
       header: 'Tingkat Loss',
       render: (a) => (
         <span className="text-xs font-semibold text-rose-600">
-          {a.materialLossRate.toFixed(1)}%
+          {Number(a.materialLossRate).toFixed(1)}%
         </span>
       ),
     },
@@ -112,7 +101,7 @@ export default function MfcaAnalysisPage() {
       header: 'Biaya Loss',
       render: (a) => (
         <span className="text-xs text-text-secondary">
-          Rp {a.materialLossCost.toLocaleString('id-ID')}
+          Rp {Number(a.materialLossCost).toLocaleString('id-ID')}
         </span>
       ),
     },
@@ -124,22 +113,6 @@ export default function MfcaAnalysisPage() {
           status={a.runStatus === 'CLOSED' ? 'active' : 'pending'}
           label={a.runStatus}
         />
-      ),
-    },
-    {
-      key: 'actions',
-      header: 'Aksi',
-      align: 'right',
-      render: (a) => (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setViewingAnalysis(a)}
-          className="h-8 px-2 text-xs gap-1"
-        >
-          <Eye className="h-3.5 w-3.5 text-brand-700" />
-          Detail
-        </Button>
       ),
     },
   ];

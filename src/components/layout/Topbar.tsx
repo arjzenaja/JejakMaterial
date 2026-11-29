@@ -12,7 +12,7 @@ interface TopbarProps {
 }
 
 export function Topbar({ onMenuClick, title, breadcrumb }: TopbarProps) {
-  const { user, logout } = useAuth();
+  const { user, logout, role } = useAuth();
 
   return (
     <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-border bg-surface/95 px-4 lg:px-8 backdrop-blur shadow-xs">
@@ -49,7 +49,7 @@ export function Topbar({ onMenuClick, title, breadcrumb }: TopbarProps) {
               {user?.name || 'Administrator'}
             </span>
             <span className="text-[10px] text-text-secondary mt-0.5 capitalize">
-              {user?.roles?.[0]?.name || 'Admin'}
+              {role ?? ''}
             </span>
           </div>
 

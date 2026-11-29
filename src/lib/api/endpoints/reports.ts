@@ -6,14 +6,14 @@ export interface MfcaReportRow {
   productName: string;
   productionDate: string;
   runStatus: string;
-  inputKg: number;
-  productKg: number;
-  lossKg: number;
-  returnedKg: number;
-  varianceKg: number;
-  materialEfficiency: number;
-  materialLossRate: number;
-  materialLossCost: number;
+  inputKg: string;
+  productKg: string;
+  lossKg: string;
+  returnedKg: string;
+  varianceKg: string;
+  materialEfficiency: string;
+  materialLossRate: string;
+  materialLossCost: string;
 }
 
 export const reportApi = {

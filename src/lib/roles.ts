@@ -1,0 +1,90 @@
+// shortcut: permission map; upgrade to backend permission matrix when granular control needed
+
+import { ROLE_RANK, RoleName } from "@/server/permissions";
+
+export const PERMISSIONS: Record<RoleName, string[]> = {
+  VIEWER: [
+    'dashboard.view',
+    'materials.view',
+    'facilities.view',
+    'production.view',
+    'reports.view',
+    'mfca.view',
+  ],
+  STAFF: [
+    'dashboard.view',
+    'materials.view',
+    'materials.create',
+    'materials.edit',
+    'facilities.view',
+    'facilities.create',
+    'facilities.edit',
+    'production.view',
+    'production.create',
+    'production.edit',
+    'reports.view',
+    'mfca.view',
+  ],
+  MANAGER: [
+    'dashboard.view',
+    'materials.view',
+    'materials.create',
+    'materials.edit',
+    'materials.delete',
+    'facilities.view',
+    'facilities.create',
+    'facilities.edit',
+    'production.view',
+    'production.create',
+    'production.edit',
+    'reports.view',
+    'mfca.view',
+    'users.view',
+  ],
+  ADMIN: [
+    'dashboard.view',
+    'materials.view',
+    'materials.create',
+    'materials.edit',
+    'materials.delete',
+    'facilities.view',
+    'facilities.create',
+    'facilities.edit',
+    'production.view',
+    'production.create',
+    'production.edit',
+    'reports.view',
+    'mfca.view',
+    'users.view',
+    'users.invite',
+    'users.manage',
+    'settings.view',
+    'settings.edit',
+  ],
+  OWNER: [
+    'dashboard.view',
+    'materials.view',
+    'materials.create',
+    'materials.edit',
+    'materials.delete',
+    'facilities.view',
+    'facilities.create',
+    'facilities.edit',
+    'production.view',
+    'production.create',
+    'production.edit',
+    'reports.view',
+    'mfca.view',
+    'users.view',
+    'users.invite',
+    'users.manage',
+    'settings.view',
+    'settings.edit',
+  ],
+};
+
+export function hasPermission(role: string | null, permissionCode: string): boolean {
+  if (!role) return false;
+  const perms = PERMISSIONS[role as RoleName];
+  return perms?.includes(permissionCode) ?? false;
+}
