@@ -87,3 +87,35 @@ export async function createInvitation(
     throw e;
   }
 }
+
+export async function acceptInvitation(userId: string, token: string) {
+  const membership = await db
+    .select()
+    .from(memberships)
+    .where(and(eq(memberships.userId, userId), eq(memberships.inviteToken, token)))
+    .then((rows) => rows[0] ?? null);
+
+  if (!membership) {
+    throw Response.json(
+      {
+        error: {
+          code: "NOT_FOUND",
+          message: "Invitation not found or already accepted",
+          requestId: crypto.randomUUID(),
+        },
+      },
+      { status: 404 },
+    );
+  }
+
+  // Accept invitation: clear token
+  await db
+    .update(memberships)
+    .set({ inviteToken: null })
+    .where(eq(memberships.id, membership.id));
+
+  return {
+    organizationId: membership.organizationId,
+    role: membership.role,
+  };
+}
