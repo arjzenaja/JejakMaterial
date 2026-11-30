@@ -143,10 +143,10 @@ export function AuthSplit({ variant, title, description, error, footer, children
       <main className="flex min-h-screen flex-1 flex-col">
         {/* header mobile */}
         <div className="flex items-center gap-3 bg-brand-900 px-6 py-4 text-white lg:hidden">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15 ring-1 ring-white/30">
-            <Layers className="h-4 w-4" />
-          </div>
-          <span className="font-semibold">Jejak Material</span>
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl">
+              <Image src="/images/logo-white.png" alt="Logo" width={80} height={80} />
+            </div>
+          <span className="text-2xl font-semibold tracking-tight">Jejak Material</span>
         </div>
 
         <div className="flex flex-1 items-center justify-center px-6 py-10 sm:px-10">
