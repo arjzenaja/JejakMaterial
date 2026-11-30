@@ -8,13 +8,13 @@ export async function POST(request: Request) {
   const { token } = body;
 
   if (!token || typeof token !== 'string') {
-    return fail('Token undangan harus diisi', 400);
+    return fail('INVALID_TOKEN', 'Token undangan harus diisi', 400);
   }
 
   try {
     const membership = await acceptInvitation(session.user.id, token.trim());
-    return ok(membership, 'Undangan berhasil diterima');
+    return ok(membership);
   } catch (error: any) {
-    return fail(error.message || 'Gagal menerima undangan', error.status || 400);
+    return fail('INVITATION_ERROR', error.message || 'Gagal menerima undangan', error.status || 400);
   }
 }

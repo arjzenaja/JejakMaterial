@@ -48,7 +48,7 @@ const navigationGroups: NavGroup[] = [
     items: [
       {
         title: 'Material Management',
-        href: '/material-management',
+        href: '/materials',
         icon: Package,
         permission: 'materials.view',
       },
@@ -71,7 +71,7 @@ const navigationGroups: NavGroup[] = [
     items: [
       {
         title: 'Production Management',
-        href: '/production-management',
+        href: '/production',
         icon: Factory,
         permission: 'production.view',
       },
@@ -82,7 +82,7 @@ const navigationGroups: NavGroup[] = [
     items: [
       {
         title: 'Material Flow & Loss',
-        href: '/material-flow-loss',
+        href: '/material-flow',
         icon: GitBranch,
         permission: 'flow.view',
       },
@@ -99,7 +99,7 @@ const navigationGroups: NavGroup[] = [
     items: [
       {
         title: 'Reports & Executive Audit',
-        href: '/reports-executive-audit',
+        href: '/reports',
         icon: FileText,
         permission: 'reports.view',
       },
@@ -110,7 +110,7 @@ const navigationGroups: NavGroup[] = [
     items: [
       {
         title: 'Settings & User Management',
-        href: '/settings-user-management',
+        href: '/users',
         icon: Settings,
         permission: 'settings.view',
       },
