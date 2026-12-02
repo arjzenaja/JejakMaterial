@@ -8,21 +8,6 @@ const acceptSchema = z.object({
 });
 
 export async function POST(request: Request) {
-<<<<<<< HEAD
-  const session = await getAuthSession(request);
-  const body = await request.json();
-  const { token } = body;
-
-  if (!token || typeof token !== 'string') {
-    return fail('INVALID_TOKEN', 'Token undangan harus diisi', 400);
-  }
-
-  try {
-    const membership = await acceptInvitation(session.user.id, token.trim());
-    return ok(membership);
-  } catch (error: any) {
-    return fail('INVITATION_ERROR', error.message || 'Gagal menerima undangan', error.status || 400);
-=======
   try {
     const session = await getAuthSession(request);
 
@@ -46,6 +31,5 @@ export async function POST(request: Request) {
   } catch (e) {
     if (e instanceof Response) return e;
     throw e;
->>>>>>> be/feat/org-rbac
   }
 }

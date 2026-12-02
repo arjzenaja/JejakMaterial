@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowRight, Mail } from 'lucide-react';
@@ -12,12 +12,16 @@ import { PasswordInput } from '@/components/forms/PasswordInput';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/lib/auth/context';
-import { loginSchema, resolveAuthenticatedPath, type LoginInput } from '@/lib/auth/schemas';
+import { loginSchema, type LoginInput } from '@/lib/auth/schemas';
+import { LoadingState } from '@/components/data-display/LoadingState';
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { login } = useAuth();
   const [formError, setFormError] = useState<string | null>(null);
+
+  const invitationToken = searchParams?.get('invitation');
 
   const {
     register,
@@ -31,8 +35,12 @@ export default function LoginPage() {
   const onSubmit = async (values: LoginInput) => {
     setFormError(null);
     try {
-      const user = await login(values.email, values.password);
-      router.push(resolveAuthenticatedPath(user));
+      await login(values.email, values.password);
+      if (invitationToken) {
+        router.push(`/invite/${invitationToken}`);
+      } else {
+        router.push('/dashboard');
+      }
     } catch (error) {
       setFormError(
         error instanceof Error
@@ -94,5 +102,13 @@ export default function LoginPage() {
         </div>
       </form>
     </AuthSplit>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<LoadingState message="Memuat..." />}>
+      <LoginForm />
+    </Suspense>
   );
 }

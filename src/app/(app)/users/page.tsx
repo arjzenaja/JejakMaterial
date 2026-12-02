@@ -31,6 +31,7 @@ export default function UsersPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [editingMember, setEditingMember] = useState<Member | null>(null);
   const [editRole, setEditRole] = useState<Member['role']>('STAFF');
+  const [invitationUrl, setInvitationUrl] = useState<string | null>(null);
 
   const fetchData = async () => {
     setIsLoading(true);
@@ -61,16 +62,51 @@ export default function UsersPage() {
     e.preventDefault();
     setIsSaving(true);
     try {
-      await userApi.invite(inviteEmail, inviteRole);
-      success('Undangan berhasil dikirim');
-      setIsInviteModalOpen(false);
+      const result = await userApi.invite(inviteEmail, inviteRole);
+      setInvitationUrl(result.invitationUrl);
       setInviteEmail('');
       setInviteRole('STAFF');
       fetchData();
     } catch (err: any) {
       toastError(err.message || 'Gagal mengirim undangan');
+      setIsInviteModalOpen(false);
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const copyToClipboard = () => {
+    if (invitationUrl) {
+      navigator.clipboard.writeText(invitationUrl);
+      success('Link berhasil disalin');
+    }
+  };
+
+  const closeInviteFlow = () => {
+    setIsInviteModalOpen(false);
+    setInvitationUrl(null);
+  };
+
+  const handleResend = async (id: string) => {
+    try {
+      const result = await userApi.resendInvitation(id);
+      setInvitationUrl(result.invitationUrl);
+      setIsInviteModalOpen(true);
+      success('Undangan dikirim ulang');
+      fetchData();
+    } catch (err: any) {
+      toastError(err.message || 'Gagal mengirim ulang undangan');
+    }
+  };
+
+  const handleRevoke = async (id: string) => {
+    if (!confirm('Batalkan undangan ini?')) return;
+    try {
+      await userApi.revokeInvitation(id);
+      success('Undangan dibatalkan');
+      fetchData();
+    } catch (err: any) {
+      toastError(err.message || 'Gagal membatalkan undangan');
     }
   };
 
@@ -98,17 +134,6 @@ export default function UsersPage() {
       fetchData();
     } catch (err: any) {
       toastError(err.message || 'Gagal menghapus member');
-    }
-  };
-
-  const handleCancelInvitation = async (id: string) => {
-    if (!confirm('Batalkan undangan ini?')) return;
-    try {
-      await userApi.deleteInvitation(id);
-      success('Undangan dibatalkan');
-      fetchData();
-    } catch (err: any) {
-      toastError(err.message || 'Gagal membatalkan undangan');
     }
   };
 
@@ -152,20 +177,28 @@ export default function UsersPage() {
       render: (i) => <StatusBadge status={i.role} label={i.role} />,
     },
     {
-      key: 'createdAt',
-      header: 'Dikirim',
-      render: (i) => new Date(i.createdAt).toLocaleDateString('id-ID'),
+      key: 'status',
+      header: 'Status',
+      render: (i) => <StatusBadge status={i.status} label={i.status} />,
+    },
+    {
+      key: 'expiresAt',
+      header: 'Kedaluwarsa',
+      render: (i) => new Date(i.expiresAt).toLocaleDateString('id-ID'),
     },
     {
       key: 'actions',
       header: '',
-      render: (i) => (
-        <div className="flex justify-end">
-          <Button size="sm" variant="ghost" onClick={() => handleCancelInvitation(i.id)}>
+      render: (i) => i.status === 'PENDING' ? (
+        <div className="flex gap-2 justify-end">
+          <Button size="sm" variant="ghost" onClick={() => handleResend(i.id)}>
+            Kirim Ulang
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => handleRevoke(i.id)}>
             <Trash2 className="w-4 h-4 text-red-600" />
           </Button>
         </div>
-      ),
+      ) : null,
     },
   ];
 
@@ -194,34 +227,49 @@ export default function UsersPage() {
 
       <Modal
         isOpen={isInviteModalOpen}
-        onClose={() => setIsInviteModalOpen(false)}
-        title="Undang Pengguna Baru"
+        onClose={closeInviteFlow}
+        title={invitationUrl ? "Link Undangan" : "Undang Pengguna Baru"}
       >
-        <form onSubmit={handleInvite} className="space-y-4">
-          <FormField label="Email" required>
-            <Input
-              type="email"
-              value={inviteEmail}
-              onChange={(e) => setInviteEmail(e.target.value)}
-              required
-            />
-          </FormField>
-          <FormField label="Role">
-            <SelectField
-              value={inviteRole}
-              onChange={(e) => setInviteRole(e.target.value as Member['role'])}
-              options={ROLE_OPTIONS}
-            />
-          </FormField>
-          <div className="flex gap-2 justify-end">
-            <Button type="button" variant="ghost" onClick={() => setIsInviteModalOpen(false)}>
-              Batal
-            </Button>
-            <Button type="submit" disabled={isSaving}>
-              {isSaving ? 'Mengirim...' : 'Kirim Undangan'}
+        {invitationUrl ? (
+          <div className="space-y-4">
+            <p className="text-sm text-gray-600">
+              Link undangan hanya ditampilkan sekali. Salin dan kirim ke email tujuan.
+            </p>
+            <div className="flex gap-2">
+              <Input value={invitationUrl} readOnly className="flex-1" />
+              <Button onClick={copyToClipboard}>Salin</Button>
+            </div>
+            <Button variant="ghost" onClick={closeInviteFlow} className="w-full">
+              Tutup
             </Button>
           </div>
-        </form>
+        ) : (
+          <form onSubmit={handleInvite} className="space-y-4">
+            <FormField label="Email" required>
+              <Input
+                type="email"
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                required
+              />
+            </FormField>
+            <FormField label="Role">
+              <SelectField
+                value={inviteRole}
+                onChange={(e) => setInviteRole(e.target.value as Member['role'])}
+                options={ROLE_OPTIONS}
+              />
+            </FormField>
+            <div className="flex gap-2 justify-end">
+              <Button type="button" variant="ghost" onClick={closeInviteFlow}>
+                Batal
+              </Button>
+              <Button type="submit" disabled={isSaving}>
+                {isSaving ? 'Mengirim...' : 'Kirim Undangan'}
+              </Button>
+            </div>
+          </form>
+        )}
       </Modal>
 
       <Modal

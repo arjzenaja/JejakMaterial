@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowRight, Mail, UserRound } from 'lucide-react';
@@ -12,12 +12,17 @@ import { PasswordInput } from '@/components/forms/PasswordInput';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/lib/auth/context';
-import { registerSchema, resolveAuthenticatedPath, type RegisterInput } from '@/lib/auth/schemas';
+import { registerSchema, type RegisterInput } from '@/lib/auth/schemas';
+import { LoadingState } from '@/components/data-display/LoadingState';
 
-export default function RegisterPage() {
+function RegisterForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { register: registerAccount } = useAuth();
   const [formError, setFormError] = useState<string | null>(null);
+
+  const invitationToken = searchParams?.get('invitation');
+  const emailParam = searchParams?.get('email') || '';
 
   const {
     register,
@@ -25,18 +30,22 @@ export default function RegisterPage() {
     formState: { errors, isSubmitting },
   } = useForm<RegisterInput>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { name: '', email: '', password: '', confirmPassword: '' },
+    defaultValues: { name: '', email: emailParam, password: '', confirmPassword: '' },
   });
 
   const onSubmit = async (values: RegisterInput) => {
     setFormError(null);
     try {
-      const user = await registerAccount({
+      await registerAccount({
         name: values.name,
         email: values.email,
         password: values.password,
       });
-      router.push(resolveAuthenticatedPath(user));
+      if (invitationToken) {
+        router.push(`/invite/${invitationToken}`);
+      } else {
+        router.push('/onboarding/organization');
+      }
     } catch (error) {
       setFormError(
         error instanceof Error ? error.message : 'Pendaftaran gagal. Coba lagi beberapa saat.'
@@ -82,6 +91,7 @@ export default function RegisterPage() {
               placeholder="nama@perusahaan.com"
               className="pl-9"
               error={!!errors.email}
+              disabled={!!emailParam}
               {...register('email')}
             />
           </div>
@@ -123,5 +133,13 @@ export default function RegisterPage() {
         </div>
       </form>
     </AuthSplit>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<LoadingState message="Memuat..." />}>
+      <RegisterForm />
+    </Suspense>
   );
 }

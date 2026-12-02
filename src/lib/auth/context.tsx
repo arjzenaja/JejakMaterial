@@ -94,7 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const json = await res.json();
     const org = json.data;
     setOrganization(org);
-    setRole('OWNER'); // Backend always creates OWNER membership
+    setRole('ADMIN'); // Backend always creates OWNER membership
     return org;
   };
 

@@ -23,6 +23,18 @@ export default function DashboardPage() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [joinBanner, setJoinBanner] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('joined') === '1') {
+      const org = sessionStorage.getItem('lastJoinedOrg') || 'organisasi';
+      setJoinBanner(org);
+      sessionStorage.removeItem('lastJoinedOrg');
+      window.history.replaceState({}, '', '/dashboard');
+      setTimeout(() => setJoinBanner(null), 5000);
+    }
+  }, []);
 
   const fetchDashboardData = async () => {
     setIsLoading(true);
@@ -43,6 +55,16 @@ export default function DashboardPage() {
 
   return (
     <AppShell title="Dashboard Operasional" breadcrumb="Utama / Ringkasan">
+      {joinBanner && (
+        <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg flex items-center justify-between">
+          <p className="text-sm text-green-800">
+            Berhasil bergabung dengan <strong>{joinBanner}</strong> sebagai member.
+          </p>
+          <button onClick={() => setJoinBanner(null)} className="text-green-600 hover:text-green-800">
+            ✕
+          </button>
+        </div>
+      )}
       {/* Top filter bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
