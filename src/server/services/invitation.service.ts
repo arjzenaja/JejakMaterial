@@ -37,31 +37,32 @@ export async function createInvitation(
     );
   }
 
-  const existing = await db
-    .select({ id: memberships.id })
-    .from(memberships)
-    .where(
-      and(
-        eq(memberships.organizationId, organizationId),
-        eq(memberships.userId, sql`(SELECT id FROM "user" WHERE email = ${normalizedEmail} LIMIT 1)`),
-      ),
-    )
-    .limit(1);
-
-  if (existing.length > 0) {
-    throw Response.json(
-      {
-        error: {
-          code: 'ALREADY_MEMBER',
-          message: 'User is already a member',
-          requestId: crypto.randomUUID(),
-        },
-      },
-      { status: 409 },
-    );
-  }
-
   return await db.transaction(async (tx) => {
+    // Check membership inside transaction after lock
+    const existing = await tx
+      .select({ id: memberships.id })
+      .from(memberships)
+      .where(
+        and(
+          eq(memberships.organizationId, organizationId),
+          eq(memberships.userId, sql`(SELECT id FROM "user" WHERE email = ${normalizedEmail} LIMIT 1)`),
+        ),
+      )
+      .limit(1);
+
+    if (existing.length > 0) {
+      throw Response.json(
+        {
+          error: {
+            code: 'ALREADY_MEMBER',
+            message: 'User is already a member',
+            requestId: crypto.randomUUID(),
+          },
+        },
+        { status: 409 },
+      );
+    }
+
     const pending = await tx
       .select()
       .from(invitations)
@@ -81,18 +82,22 @@ export async function createInvitation(
 
     if (pending.length > 0) {
       const inv = pending[0];
-      if (inv.expiresAt <= new Date()) {
-        await tx
-          .update(invitations)
-          .set({ status: 'EXPIRED' })
-          .where(eq(invitations.id, inv.id));
-      } else {
+      // Atomic expire: UPDATE only if expired, check rows affected
+      const expireResult = await tx
+        .update(invitations)
+        .set({ status: 'EXPIRED', updatedAt: new Date() })
+        .where(and(eq(invitations.id, inv.id), sql`${invitations.expiresAt} <= now()`))
+        .returning({ id: invitations.id });
+
+      if (expireResult.length === 0) {
+        // Not expired, rotate token
         await tx
           .update(invitations)
           .set({ tokenHash, expiresAt, role, invitedBy, updatedAt: new Date() })
           .where(eq(invitations.id, inv.id));
         return { invitation: { ...inv, tokenHash, expiresAt, role, invitedBy }, token };
       }
+      // Was expired, fall through to insert new
     }
 
     const [newInv] = await tx
@@ -226,8 +231,8 @@ export async function previewInvitation(token: string) {
 }
 
 export async function acceptInvitation(userId: string, userEmail: string, token: string) {
-  const tokenHash = await hashToken(token);
   const normalizedUserEmail = normalizeEmail(userEmail);
+  const tokenHash = await hashToken(token); // always hash regardless of early exits
 
   return await db.transaction(async (tx) => {
     const [inv] = await tx
