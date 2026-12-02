@@ -1,52 +1,59 @@
 import { db } from "@/lib/db";
-import { memberships } from "@/lib/db/schema";
-import { user } from "@/lib/db/schema/auth";
-import { and, eq } from "drizzle-orm";
+import { invitations, memberships, organizations } from "@/lib/db/schema";
+import { eq, and, sql } from "drizzle-orm";
+import { generateToken, hashToken } from "@/server/invitations/token";
+import { ROLE_RANK, type RoleName } from "@/server/permissions";
+
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+function canAssignRole(inviterRole: string, targetRole: string): boolean {
+  if (targetRole === 'OWNER') return false;
+  const inviterRank = ROLE_RANK[inviterRole] ?? -1;
+  const targetRank = ROLE_RANK[targetRole] ?? -1;
+  return inviterRank > targetRank;
+}
 
 export async function createInvitation(
   organizationId: string,
   email: string,
-  role: "ADMIN" | "MANAGER" | "STAFF" | "VIEWER",
+  role: RoleName,
   invitedBy: string,
+  inviterRole: string,
 ) {
-  // Find user by email
-  const targetUser = await db
-    .select()
-    .from(user)
-    .where(eq(user.email, email))
-    .then((rows) => rows[0] ?? null);
+  const normalizedEmail = normalizeEmail(email);
 
-  if (!targetUser) {
+  if (!canAssignRole(inviterRole, role)) {
     throw Response.json(
       {
         error: {
-          code: "NOT_FOUND",
-          message: "User with that email not found",
+          code: 'FORBIDDEN',
+          message: `Cannot invite with role ${role}`,
           requestId: crypto.randomUUID(),
         },
       },
-      { status: 404 },
+      { status: 403 },
     );
   }
 
-  // Check existing membership
   const existing = await db
-    .select()
+    .select({ id: memberships.id })
     .from(memberships)
     .where(
       and(
         eq(memberships.organizationId, organizationId),
-        eq(memberships.userId, targetUser.id),
+        eq(memberships.userId, sql`(SELECT id FROM "user" WHERE email = ${normalizedEmail} LIMIT 1)`),
       ),
     )
-    .then((rows) => rows[0] ?? null);
+    .limit(1);
 
-  if (existing) {
+  if (existing.length > 0) {
     throw Response.json(
       {
         error: {
-          code: "CONFLICT",
-          message: "User already a member or has a pending invitation",
+          code: 'ALREADY_MEMBER',
+          message: 'User is already a member',
           requestId: crypto.randomUUID(),
         },
       },
@@ -54,68 +61,289 @@ export async function createInvitation(
     );
   }
 
-  // shortcut: no email sending, token returned in body for dev; upgrade when email provider added
-  const inviteToken = crypto.randomUUID();
+  return await db.transaction(async (tx) => {
+    const pending = await tx
+      .select()
+      .from(invitations)
+      .where(
+        and(
+          eq(invitations.organizationId, organizationId),
+          eq(invitations.email, normalizedEmail),
+          eq(invitations.status, 'PENDING'),
+        ),
+      )
+      .limit(1)
+      .for('update');
 
-  // Fix: catch unique constraint race
-  try {
-    const [row] = await db
-      .insert(memberships)
+    const token = generateToken();
+    const tokenHash = await hashToken(token);
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    if (pending.length > 0) {
+      const inv = pending[0];
+      if (inv.expiresAt <= new Date()) {
+        await tx
+          .update(invitations)
+          .set({ status: 'EXPIRED' })
+          .where(eq(invitations.id, inv.id));
+      } else {
+        await tx
+          .update(invitations)
+          .set({ tokenHash, expiresAt, role, invitedBy, updatedAt: new Date() })
+          .where(eq(invitations.id, inv.id));
+        return { invitation: { ...inv, tokenHash, expiresAt, role, invitedBy }, token };
+      }
+    }
+
+    const [newInv] = await tx
+      .insert(invitations)
       .values({
         organizationId,
-        userId: targetUser.id,
+        email: normalizedEmail,
         role,
+        tokenHash,
+        expiresAt,
         invitedBy,
-        inviteToken,
       })
       .returning();
 
-    return { invitation: row, token: inviteToken };
-  } catch (e) {
-    if (e && typeof e === "object" && "code" in e && e.code === "23505") {
+    return { invitation: newInv, token };
+  });
+}
+
+export async function resendInvitation(organizationId: string, invitationId: string, inviterRole: string) {
+  return await db.transaction(async (tx) => {
+    const [inv] = await tx
+      .select()
+      .from(invitations)
+      .where(
+        and(
+          eq(invitations.id, invitationId),
+          eq(invitations.organizationId, organizationId),
+        ),
+      )
+      .limit(1)
+      .for('update');
+
+    if (!inv) {
       throw Response.json(
-        {
-          error: {
-            code: "CONFLICT",
-            message: "User already a member or has a pending invitation",
-            requestId: crypto.randomUUID(),
-          },
-        },
+        { error: { code: 'NOT_FOUND', message: 'Invitation not found', requestId: crypto.randomUUID() } },
+        { status: 404 },
+      );
+    }
+
+    if (!canAssignRole(inviterRole, inv.role)) {
+      throw Response.json(
+        { error: { code: 'FORBIDDEN', message: 'Cannot resend invitation with this role', requestId: crypto.randomUUID() } },
+        { status: 403 },
+      );
+    }
+
+    if (inv.status !== 'PENDING') {
+      throw Response.json(
+        { error: { code: 'CONFLICT', message: 'Invitation is not pending', requestId: crypto.randomUUID() } },
         { status: 409 },
       );
     }
-    throw e;
-  }
+
+    if (inv.expiresAt <= new Date()) {
+      throw Response.json(
+        { error: { code: 'EXPIRED', message: 'Invitation expired', requestId: crypto.randomUUID() } },
+        { status: 410 },
+      );
+    }
+
+    const token = generateToken();
+    const tokenHash = await hashToken(token);
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    await tx
+      .update(invitations)
+      .set({ tokenHash, expiresAt, updatedAt: new Date() })
+      .where(eq(invitations.id, invitationId));
+
+    return { token };
+  });
 }
 
-export async function acceptInvitation(userId: string, token: string) {
-  const membership = await db
-    .select()
-    .from(memberships)
-    .where(and(eq(memberships.userId, userId), eq(memberships.inviteToken, token)))
-    .then((rows) => rows[0] ?? null);
+export async function revokeInvitation(organizationId: string, invitationId: string) {
+  return await db.transaction(async (tx) => {
+    const [inv] = await tx
+      .select()
+      .from(invitations)
+      .where(
+        and(
+          eq(invitations.id, invitationId),
+          eq(invitations.organizationId, organizationId),
+        ),
+      )
+      .limit(1)
+      .for('update');
 
-  if (!membership) {
+    if (!inv) {
+      throw Response.json(
+        { error: { code: 'NOT_FOUND', message: 'Invitation not found', requestId: crypto.randomUUID() } },
+        { status: 404 },
+      );
+    }
+
+    if (inv.status !== 'PENDING') {
+      throw Response.json(
+        { error: { code: 'CONFLICT', message: 'Invitation is not pending', requestId: crypto.randomUUID() } },
+        { status: 409 },
+      );
+    }
+
+    await tx
+      .update(invitations)
+      .set({ status: 'REVOKED', updatedAt: new Date() })
+      .where(eq(invitations.id, invitationId));
+  });
+}
+
+export async function previewInvitation(token: string) {
+  const tokenHash = await hashToken(token);
+  const [inv] = await db
+    .select({
+      organizationName: sql<string>`(SELECT name FROM organizations WHERE id = ${invitations.organizationId})`,
+      email: invitations.email,
+      role: invitations.role,
+      status: invitations.status,
+      expiresAt: invitations.expiresAt,
+    })
+    .from(invitations)
+    .where(eq(invitations.tokenHash, tokenHash))
+    .limit(1);
+
+  if (!inv) {
     throw Response.json(
-      {
-        error: {
-          code: "NOT_FOUND",
-          message: "Invitation not found or already accepted",
-          requestId: crypto.randomUUID(),
-        },
-      },
+      { error: { code: 'NOT_FOUND', message: 'Invitation not found', requestId: crypto.randomUUID() } },
       { status: 404 },
     );
   }
 
-  // Accept invitation: clear token
-  await db
-    .update(memberships)
-    .set({ inviteToken: null })
-    .where(eq(memberships.id, membership.id));
+  return inv;
+}
 
-  return {
-    organizationId: membership.organizationId,
-    role: membership.role,
-  };
+export async function acceptInvitation(userId: string, userEmail: string, token: string) {
+  const tokenHash = await hashToken(token);
+  const normalizedUserEmail = normalizeEmail(userEmail);
+
+  return await db.transaction(async (tx) => {
+    const [inv] = await tx
+      .select()
+      .from(invitations)
+      .where(eq(invitations.tokenHash, tokenHash))
+      .limit(1)
+      .for('update');
+
+    if (!inv) {
+      throw Response.json(
+        { error: { code: 'NOT_FOUND', message: 'Invitation not found', requestId: crypto.randomUUID() } },
+        { status: 404 },
+      );
+    }
+
+    if (inv.status !== 'PENDING') {
+      throw Response.json(
+        { error: { code: 'CONFLICT', message: 'Invitation already used or revoked', requestId: crypto.randomUUID() } },
+        { status: 409 },
+      );
+    }
+
+    if (inv.expiresAt <= new Date()) {
+      throw Response.json(
+        { error: { code: 'EXPIRED', message: 'Invitation expired', requestId: crypto.randomUUID() } },
+        { status: 410 },
+      );
+    }
+
+    if (normalizedUserEmail !== inv.email) {
+      throw Response.json(
+        { error: { code: 'EMAIL_MISMATCH', message: 'Account email does not match invitation', requestId: crypto.randomUUID() } },
+        { status: 403 },
+      );
+    }
+
+    const existing = await tx
+      .select({ id: memberships.id, role: memberships.role })
+      .from(memberships)
+      .where(
+        and(
+          eq(memberships.organizationId, inv.organizationId),
+          eq(memberships.userId, userId),
+        ),
+      )
+      .limit(1);
+
+    if (existing.length > 0) {
+      throw Response.json(
+        { error: { code: 'ALREADY_MEMBER', message: 'Already a member', requestId: crypto.randomUUID() } },
+        { status: 409 },
+      );
+    }
+
+    const [membership] = await tx
+      .insert(memberships)
+      .values({
+        organizationId: inv.organizationId,
+        userId,
+        role: inv.role,
+        invitedBy: inv.invitedBy,
+      })
+      .returning();
+
+    await tx
+      .update(invitations)
+      .set({
+        status: 'ACCEPTED',
+        acceptedBy: userId,
+        acceptedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(invitations.id, inv.id));
+
+    const [org] = await tx
+      .select({ name: organizations.name })
+      .from(organizations)
+      .where(eq(organizations.id, inv.organizationId));
+
+    return { membership, organizationName: org?.name || 'organisasi' };
+  });
+}
+
+export async function listInvitations(organizationId: string) {
+  await db
+    .update(invitations)
+    .set({ status: 'EXPIRED', updatedAt: new Date() })
+    .where(
+      and(
+        eq(invitations.organizationId, organizationId),
+        eq(invitations.status, 'PENDING'),
+        sql`${invitations.expiresAt} <= now()`,
+      ),
+    );
+
+  return await db
+    .select({
+      id: invitations.id,
+      email: invitations.email,
+      role: invitations.role,
+      status: invitations.status,
+      expiresAt: invitations.expiresAt,
+      invitedBy: invitations.invitedBy,
+      inviterName: sql<string>`(SELECT name FROM "user" WHERE id = ${invitations.invitedBy})`,
+      createdAt: invitations.createdAt,
+    })
+    .from(invitations)
+    .where(eq(invitations.organizationId, organizationId))
+    .orderBy(sql`${invitations.createdAt} DESC`);
+}
+
+export function invitationUrl(token: string): string {
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL;
+  if (!baseUrl) {
+    throw new Error('NEXT_PUBLIC_APP_URL is not set. Cannot generate invitation URL.');
+  }
+  return `${baseUrl}/invite/${token}`;
 }

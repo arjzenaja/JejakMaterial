@@ -15,7 +15,7 @@ export const inviteSchema = z.object({
 });
 
 export const acceptInviteSchema = z.object({
-  token: z.string().uuid(),
+  token: z.string().min(32).max(128).regex(/^[A-Za-z0-9_-]+$/),
 });
 
 export const createFacilitySchema = z.object({

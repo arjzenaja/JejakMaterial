@@ -60,9 +60,6 @@ export async function PATCH(request: Request, { params }: Ctx) {
   try {
     const { id } = await params;
     const target = await authorize(request, id);
-    if (target.inviteToken) {
-      return fail("CONFLICT", "Member has a pending invitation", 409);
-    }
     const body = await request.json().catch(() => null);
     const parsed = updateMemberSchema.safeParse(body);
     if (!parsed.success) {
@@ -87,9 +84,6 @@ export async function DELETE(request: Request, { params }: Ctx) {
   try {
     const { id } = await params;
     const target = await authorize(request, id);
-    if (target.inviteToken) {
-      return fail("CONFLICT", "Member has a pending invitation", 409);
-    }
     await deleteMembership(target.id);
     return new Response(null, { status: 204 });
   } catch (e) {

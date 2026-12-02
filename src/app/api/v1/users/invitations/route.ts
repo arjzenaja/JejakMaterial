@@ -2,37 +2,27 @@ import { getAuthSession } from "@/server/helpers/session";
 import { getActiveMembership } from "@/server/helpers/tenant";
 import { requireRole } from "@/server/permissions";
 import { ok, fail } from "@/server/helpers/response";
-import { acceptInviteSchema, listQuerySchema } from "@/lib/validation";
+import { rateLimitOrThrow } from "@/server/helpers/rate-limit";
 import {
-  getInvitationByToken,
-  acceptInvitation,
+  createInvitation,
   listInvitations,
-} from "@/server/repositories/membership.repository";
+  invitationUrl,
+} from "@/server/services/invitation.service";
+import { z } from "zod";
+
+const createInviteSchema = z.object({
+  email: z.string().email(),
+  role: z.enum(["ADMIN", "MANAGER", "STAFF", "VIEWER"]),
+});
 
 export async function GET(request: Request) {
   try {
     const session = await getAuthSession(request);
     const me = await getActiveMembership(session.user.id);
     requireRole(me.role, "ADMIN");
-    const url = new URL(request.url);
-    const q = listQuerySchema.safeParse({
-      limit: url.searchParams.get("limit") ?? undefined,
-      offset: url.searchParams.get("offset") ?? undefined,
-    });
-    if (!q.success) {
-      return fail(
-        "VALIDATION_ERROR",
-        "Invalid query",
-        400,
-        q.error.issues.map((i) => ({
-          field: String(i.path[0]),
-          message: i.message,
-        })),
-      );
-    }
-    return ok(
-      await listInvitations(me.organizationId, q.data.limit, q.data.offset),
-    );
+
+    const invitations = await listInvitations(me.organizationId);
+    return ok(invitations);
   } catch (e) {
     if (e instanceof Response) return e;
     throw e;
@@ -42,27 +32,31 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const session = await getAuthSession(request);
+    const me = await getActiveMembership(session.user.id);
+    requireRole(me.role, "ADMIN");
+
+    rateLimitOrThrow(`invite:create:${session.user.id}`, 10, 60 * 60 * 1000, 'Too many invitations created');
 
     const body = await request.json().catch(() => null);
-    const parsed = acceptInviteSchema.safeParse(body);
+    const parsed = createInviteSchema.safeParse(body);
     if (!parsed.success) {
-      return fail("VALIDATION_ERROR", "Invalid input", 400,
+      return fail(
+        "VALIDATION_ERROR",
+        "Invalid input",
+        400,
         parsed.error.issues.map((i) => ({ field: String(i.path[0]), message: i.message })),
       );
     }
 
-    const invitation = await getInvitationByToken(parsed.data.token);
-    if (!invitation) {
-      return fail("NOT_FOUND", "Invitation not found or already accepted", 404);
-    }
+    const { invitation, token } = await createInvitation(
+      me.organizationId,
+      parsed.data.email,
+      parsed.data.role,
+      session.user.id,
+      me.role,
+    );
 
-    // Invitation must belong to the authenticated user
-    if (invitation.userId !== session.user.id) {
-      return fail("FORBIDDEN", "This invitation is not for you", 403);
-    }
-
-    const accepted = await acceptInvitation(invitation.id);
-    return ok(accepted);
+    return ok({ invitationUrl: invitationUrl(token) }, 201);
   } catch (e) {
     if (e instanceof Response) return e;
     throw e;

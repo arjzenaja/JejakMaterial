@@ -1,12 +1,14 @@
 import { getAuthSession } from "@/server/helpers/session";
 import { getActiveMembership } from "@/server/helpers/tenant";
 import { requireRole } from "@/server/permissions";
-import { fail } from "@/server/helpers/response";
+import { ok, fail } from "@/server/helpers/response";
 import { parseUuid } from "@/server/helpers/params";
+import { rateLimitOrThrow } from "@/server/helpers/rate-limit";
 import {
-  getMembershipById,
-  deleteMembership,
-} from "@/server/repositories/membership.repository";
+  revokeInvitation,
+  resendInvitation,
+  invitationUrl,
+} from "@/server/services/invitation.service";
 
 export async function DELETE(
   request: Request,
@@ -22,13 +24,32 @@ export async function DELETE(
       return fail("NOT_FOUND", "Invitation not found", 404);
     }
 
-    const target = await getMembershipById(id, me.organizationId);
-    if (!target || !target.inviteToken) {
+    await revokeInvitation(me.organizationId, id);
+    return new Response(null, { status: 204 });
+  } catch (e) {
+    if (e instanceof Response) return e;
+    throw e;
+  }
+}
+
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const session = await getAuthSession(request);
+    const me = await getActiveMembership(session.user.id);
+    requireRole(me.role, "ADMIN");
+
+    rateLimitOrThrow(`invite:resend:${session.user.id}`, 20, 60 * 60 * 1000, 'Too many resend requests');
+
+    const { id } = await params;
+    if (!parseUuid(id)) {
       return fail("NOT_FOUND", "Invitation not found", 404);
     }
 
-    await deleteMembership(target.id);
-    return new Response(null, { status: 204 });
+    const { token } = await resendInvitation(me.organizationId, id, me.role);
+    return ok({ invitationUrl: invitationUrl(token) });
   } catch (e) {
     if (e instanceof Response) return e;
     throw e;

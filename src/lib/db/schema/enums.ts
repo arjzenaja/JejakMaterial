@@ -16,3 +16,10 @@ export const flowType = pgEnum("flow_type", [
   "LOSS",
   "RETURNED",
 ]);
+
+export const invitationStatus = pgEnum("invitation_status", [
+  "PENDING",
+  "ACCEPTED",
+  "REVOKED",
+  "EXPIRED",
+]);
