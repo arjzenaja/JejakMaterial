@@ -205,13 +205,14 @@ export async function previewInvitation(token: string) {
   const tokenHash = await hashToken(token);
   const [inv] = await db
     .select({
-      organizationName: sql<string>`(SELECT name FROM organizations WHERE id = ${invitations.organizationId})`,
+      organizationName: organizations.name,
       email: invitations.email,
       role: invitations.role,
       status: invitations.status,
       expiresAt: invitations.expiresAt,
     })
     .from(invitations)
+    .innerJoin(organizations, eq(invitations.organizationId, organizations.id))
     .where(eq(invitations.tokenHash, tokenHash))
     .limit(1);
 
@@ -343,7 +344,16 @@ export async function listInvitations(organizationId: string) {
 export function invitationUrl(token: string): string {
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL;
   if (!baseUrl) {
-    throw new Error('NEXT_PUBLIC_APP_URL is not set. Cannot generate invitation URL.');
+    throw Response.json(
+      {
+        error: {
+          code: 'SERVER_MISCONFIGURED',
+          message: 'Invitation URL cannot be generated',
+          requestId: crypto.randomUUID(),
+        },
+      },
+      { status: 500 }
+    );
   }
   return `${baseUrl}/invite/${token}`;
 }

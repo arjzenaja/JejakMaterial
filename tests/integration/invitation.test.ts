@@ -14,10 +14,7 @@ import { generateToken, hashToken } from "@/server/invitations/token";
 
 // Helper: clean test data
 async function cleanTestData() {
-  await db.delete(invitations);
-  await db.delete(memberships);
-  await db.delete(user);
-  await db.delete(organizations);
+  await db.execute(sql`TRUNCATE invitations, memberships, materials, facilities, "user", organizations CASCADE`);
 }
 
 // Helper: create test org and user

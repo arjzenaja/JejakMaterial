@@ -45,12 +45,15 @@ export function rateLimitOrThrow(key: string, limit: number, windowMs: number, m
   }
 }
 
-// Cleanup old windows every 10 minutes
-setInterval(() => {
-  const now = Date.now();
-  for (const [key, win] of store.entries()) {
-    if (win.resetAt < now) {
-      store.delete(key);
+// Cleanup old windows every 10 minutes (dev/long-running only)
+// shortcut: setInterval holds serverless open, skip cleanup in production or add lazy cleanup
+if (process.env.NODE_ENV !== 'production' || !process.env.VERCEL) {
+  setInterval(() => {
+    const now = Date.now();
+    for (const [key, win] of store.entries()) {
+      if (win.resetAt < now) {
+        store.delete(key);
+      }
     }
-  }
-}, 10 * 60 * 1000);
+  }, 10 * 60 * 1000);
+}

@@ -24,7 +24,7 @@ export default function InviteClient({ token }: { token: string }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`/api/v1/invitations/preview?token=${token}`, { credentials: 'include' })
+    fetch(`/api/v1/users/invitations/preview?token=${token}`, { credentials: 'include' })
       .then((r) => (r.ok ? r.json() : Promise.reject(r)))
       .then((data) => setPreview(data.data || data))
       .catch((err) => {
