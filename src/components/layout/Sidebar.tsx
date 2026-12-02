@@ -48,44 +48,18 @@ const navigationGroups: NavGroup[] = [
     items: [
       {
         title: 'Material Management',
-        href: '/material-management',
+        href: '/materials',
         icon: Package,
         permission: 'materials.view',
       },
-      {
-        title: 'Material Movements',
-        href: '/material-movements',
-        icon: ArrowLeftRight,
-        permission: 'movements.view',
-      },
-      {
-        title: 'Material Balance',
-        href: '/material-balance',
-        icon: Scale,
-        permission: 'balance.view',
-      },
+      // Hidden: Material Movements, Material Balance (dummy data)
     ],
   },
-  {
-    groupTitle: 'PRODUCTION',
-    items: [
-      {
-        title: 'Production Management',
-        href: '/production-management',
-        icon: Factory,
-        permission: 'production.view',
-      },
-    ],
-  },
+  // Hidden: PRODUCTION group (dummy data)
   {
     groupTitle: 'ANALYSIS',
     items: [
-      {
-        title: 'Material Flow & Loss',
-        href: '/material-flow-loss',
-        icon: GitBranch,
-        permission: 'flow.view',
-      },
+      // Hidden: Material Flow & Loss (dummy data)
       {
         title: 'MFCA Analysis',
         href: '/mfca-analysis',
@@ -94,23 +68,19 @@ const navigationGroups: NavGroup[] = [
       },
     ],
   },
-  {
-    groupTitle: 'REPORTS',
-    items: [
-      {
-        title: 'Reports & Executive Audit',
-        href: '/reports-executive-audit',
-        icon: FileText,
-        permission: 'reports.view',
-      },
-    ],
-  },
+  // Hidden: REPORTS group (dummy data)
   {
     groupTitle: 'ADMINISTRATION',
     items: [
       {
-        title: 'Settings & User Management',
-        href: '/settings-user-management',
+        title: 'Facilities',
+        href: '/facilities',
+        icon: Factory,
+        permission: 'facilities.view',
+      },
+      {
+        title: 'User Management',
+        href: '/users',
         icon: Settings,
         permission: 'settings.view',
       },
