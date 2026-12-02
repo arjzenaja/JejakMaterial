@@ -15,13 +15,26 @@ const createInviteSchema = z.object({
   role: z.enum(["ADMIN", "MANAGER", "STAFF", "VIEWER"]),
 });
 
+export async function GET(request: Request) {
+  try {
+    const session = await getAuthSession(request);
+    const me = await getActiveMembership(session.user.id);
+    requireRole(me.role, "ADMIN");
+
+    const invitations = await listInvitations(me.organizationId);
+    return ok(invitations);
+  } catch (e) {
+    if (e instanceof Response) return e;
+    throw e;
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const session = await getAuthSession(request);
     const me = await getActiveMembership(session.user.id);
     requireRole(me.role, "ADMIN");
 
-    // Rate limit: 10 invites per hour per user
     rateLimitOrThrow(`invite:create:${session.user.id}`, 10, 60 * 60 * 1000, 'Too many invitations created');
 
     const body = await request.json().catch(() => null);
@@ -44,20 +57,6 @@ export async function POST(request: Request) {
     );
 
     return ok({ invitationUrl: invitationUrl(token) }, 201);
-  } catch (e) {
-    if (e instanceof Response) return e;
-    throw e;
-  }
-}
-
-export async function GET(request: Request) {
-  try {
-    const session = await getAuthSession(request);
-    const me = await getActiveMembership(session.user.id);
-    requireRole(me.role, "ADMIN");
-
-    const invitations = await listInvitations(me.organizationId);
-    return ok(invitations);
   } catch (e) {
     if (e instanceof Response) return e;
     throw e;

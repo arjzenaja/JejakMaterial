@@ -1,35 +1,20 @@
 import { db } from "@/lib/db";
 import { memberships } from "@/lib/db/schema";
+import { user } from "@/lib/db/schema/auth";
 import { and, eq, isNull } from "drizzle-orm";
-
-export async function createMembership(data: {
-  organizationId: string;
-  userId: string;
-  role: "OWNER" | "ADMIN" | "MANAGER" | "STAFF" | "VIEWER";
-  invitedBy?: string | null;
-  inviteToken?: string | null;
-}) {
-  const [row] = await db.insert(memberships).values(data).returning();
-  return row;
-}
-
-export async function getMembership(organizationId: string, userId: string) {
-  return db
-    .select()
-    .from(memberships)
-    .where(
-      and(
-        eq(memberships.organizationId, organizationId),
-        eq(memberships.userId, userId),
-      ),
-    )
-    .then((rows) => rows[0] ?? null);
-}
 
 export async function listMembers(organizationId: string) {
   return db
-    .select()
+    .select({
+      id: memberships.id,
+      userId: memberships.userId,
+      role: memberships.role,
+      createdAt: memberships.createdAt,
+      name: user.name,
+      email: user.email,
+    })
     .from(memberships)
+    .innerJoin(user, eq(memberships.userId, user.id))
     .where(
       and(
         eq(memberships.organizationId, organizationId),
@@ -38,19 +23,31 @@ export async function listMembers(organizationId: string) {
     );
 }
 
-export async function getInvitationByToken(token: string) {
+export async function getMembershipById(id: string, organizationId: string) {
   return db
     .select()
     .from(memberships)
-    .where(eq(memberships.inviteToken, token))
-    .then((rows) => rows[0] ?? null);
+    .where(
+      and(
+        eq(memberships.id, id),
+        eq(memberships.organizationId, organizationId),
+      ),
+    )
+    .then((r) => r[0] ?? null);
 }
 
-export async function acceptInvitation(id: string) {
+export async function updateMemberRole(
+  id: string,
+  role: "ADMIN" | "MANAGER" | "STAFF" | "VIEWER",
+) {
   const [row] = await db
     .update(memberships)
-    .set({ inviteToken: null })
+    .set({ role })
     .where(eq(memberships.id, id))
     .returning();
-  return row ?? null;
+  return row;
+}
+
+export async function deleteMembership(id: string) {
+  await db.delete(memberships).where(eq(memberships.id, id));
 }

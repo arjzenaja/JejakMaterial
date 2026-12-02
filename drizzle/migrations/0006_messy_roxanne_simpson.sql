@@ -1,11 +1,7 @@
--- Clean up old pending invitations (tokens never delivered, email-based flow replacing this)
-DO $$
-DECLARE
-  deleted_count INTEGER;
-BEGIN
-  DELETE FROM "memberships" WHERE "invite_token" IS NOT NULL;
-  GET DIAGNOSTICS deleted_count = ROW_COUNT;
-  RAISE NOTICE 'Deleted % old pending invitation rows from memberships', deleted_count;
+DO $$ BEGIN
+ CREATE TYPE "public"."invitation_status" AS ENUM('PENDING', 'ACCEPTED', 'REVOKED', 'EXPIRED');
+EXCEPTION
+ WHEN duplicate_object THEN null;
 END $$;
 --> statement-breakpoint
 CREATE TABLE "invitations" (
@@ -14,7 +10,7 @@ CREATE TABLE "invitations" (
 	"email" text NOT NULL,
 	"role" "role" NOT NULL,
 	"token_hash" text NOT NULL,
-	"status" text DEFAULT 'PENDING' NOT NULL,
+	"status" "invitation_status" DEFAULT 'PENDING' NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL,
 	"invited_by" text NOT NULL,
 	"accepted_by" text,
@@ -31,4 +27,10 @@ CREATE INDEX "invitations_organization_id_idx" ON "invitations" USING btree ("or
 CREATE INDEX "invitations_token_hash_idx" ON "invitations" USING btree ("token_hash");--> statement-breakpoint
 CREATE INDEX "invitations_status_idx" ON "invitations" USING btree ("status");--> statement-breakpoint
 CREATE UNIQUE INDEX "invitations_org_email_pending_unique" ON "invitations" ("organization_id", "email") WHERE "status" = 'PENDING';--> statement-breakpoint
-COMMENT ON COLUMN "memberships"."invite_token" IS 'Deprecated: replaced by invitations table. Always NULL after migration 0003.';
+COMMENT ON TABLE "invitations" IS 'Email-based invitations with token rotation and expiry. Partial unique prevents duplicate pending invites per email.';
+
+-- Invalidate old pending membership-based invitations
+DO $$
+BEGIN
+  UPDATE memberships SET invite_token = NULL WHERE invite_token IS NOT NULL;
+END $$;

@@ -1,7 +1,7 @@
 import { pgTable, text, timestamp, uuid, index } from "drizzle-orm/pg-core";
 import { organizations } from "./organizations";
 import { user } from "./auth";
-import { role } from "./enums";
+import { role, invitationStatus } from "./enums";
 
 export const invitations = pgTable(
   "invitations",
@@ -10,12 +10,10 @@ export const invitations = pgTable(
     organizationId: uuid("organization_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
-    email: text("email").notNull(), // normalized: lowercase + trim
+    email: text("email").notNull(),
     role: role("role").notNull(),
     tokenHash: text("token_hash").notNull().unique(),
-    status: text("status", { enum: ["PENDING", "ACCEPTED", "REVOKED", "EXPIRED"] })
-      .notNull()
-      .default("PENDING"),
+    status: invitationStatus("status").notNull().default("PENDING"),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     invitedBy: text("invited_by")
       .notNull()

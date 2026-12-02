@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { invitations, memberships, user } from "@/lib/db/schema";
+import { invitations, memberships, organizations } from "@/lib/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { generateToken, hashToken } from "@/server/invitations/token";
 import { ROLE_RANK, type RoleName } from "@/server/permissions";
@@ -9,7 +9,6 @@ export function normalizeEmail(email: string): string {
 }
 
 function canAssignRole(inviterRole: string, targetRole: string): boolean {
-  // OWNER cannot be invited, and inviter must outrank target
   if (targetRole === 'OWNER') return false;
   const inviterRank = ROLE_RANK[inviterRole] ?? -1;
   const targetRank = ROLE_RANK[targetRole] ?? -1;
@@ -25,7 +24,6 @@ export async function createInvitation(
 ) {
   const normalizedEmail = normalizeEmail(email);
 
-  // Policy: check inviter can assign this role
   if (!canAssignRole(inviterRole, role)) {
     throw Response.json(
       {
@@ -39,7 +37,6 @@ export async function createInvitation(
     );
   }
 
-  // Check if already a member
   const existing = await db
     .select({ id: memberships.id })
     .from(memberships)
@@ -64,7 +61,6 @@ export async function createInvitation(
     );
   }
 
-  // Transaction: check for existing PENDING, rotate or create
   return await db.transaction(async (tx) => {
     const pending = await tx
       .select()
@@ -81,27 +77,24 @@ export async function createInvitation(
 
     const token = generateToken();
     const tokenHash = await hashToken(token);
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
     if (pending.length > 0) {
       const inv = pending[0];
-      // Check if expired
       if (inv.expiresAt <= new Date()) {
         await tx
           .update(invitations)
           .set({ status: 'EXPIRED' })
           .where(eq(invitations.id, inv.id));
       } else {
-        // Rotate token (resend behavior)
         await tx
           .update(invitations)
-          .set({ tokenHash, expiresAt, updatedAt: new Date() })
+          .set({ tokenHash, expiresAt, role, invitedBy, updatedAt: new Date() })
           .where(eq(invitations.id, inv.id));
-        return { invitation: { ...inv, tokenHash, expiresAt }, token };
+        return { invitation: { ...inv, tokenHash, expiresAt, role, invitedBy }, token };
       }
     }
 
-    // Create new
     const [newInv] = await tx
       .insert(invitations)
       .values({
@@ -118,7 +111,7 @@ export async function createInvitation(
   });
 }
 
-export async function resendInvitation(organizationId: string, invitationId: string) {
+export async function resendInvitation(organizationId: string, invitationId: string, inviterRole: string) {
   return await db.transaction(async (tx) => {
     const [inv] = await tx
       .select()
@@ -136,6 +129,13 @@ export async function resendInvitation(organizationId: string, invitationId: str
       throw Response.json(
         { error: { code: 'NOT_FOUND', message: 'Invitation not found', requestId: crypto.randomUUID() } },
         { status: 404 },
+      );
+    }
+
+    if (!canAssignRole(inviterRole, inv.role)) {
+      throw Response.json(
+        { error: { code: 'FORBIDDEN', message: 'Cannot resend invitation with this role', requestId: crypto.randomUUID() } },
+        { status: 403 },
       );
     }
 
@@ -258,7 +258,6 @@ export async function acceptInvitation(userId: string, userEmail: string, token:
       );
     }
 
-    // Check email ownership (account email must match invitation email)
     if (normalizedUserEmail !== inv.email) {
       throw Response.json(
         { error: { code: 'EMAIL_MISMATCH', message: 'Account email does not match invitation', requestId: crypto.randomUUID() } },
@@ -266,7 +265,6 @@ export async function acceptInvitation(userId: string, userEmail: string, token:
       );
     }
 
-    // Check if already member
     const existing = await tx
       .select({ id: memberships.id, role: memberships.role })
       .from(memberships)
@@ -285,7 +283,6 @@ export async function acceptInvitation(userId: string, userEmail: string, token:
       );
     }
 
-    // Create membership with role from invitation
     const [membership] = await tx
       .insert(memberships)
       .values({
@@ -296,7 +293,6 @@ export async function acceptInvitation(userId: string, userEmail: string, token:
       })
       .returning();
 
-    // Mark invitation as accepted
     await tx
       .update(invitations)
       .set({
@@ -307,7 +303,6 @@ export async function acceptInvitation(userId: string, userEmail: string, token:
       })
       .where(eq(invitations.id, inv.id));
 
-    // Get organization name
     const [org] = await tx
       .select({ name: organizations.name })
       .from(organizations)
@@ -318,7 +313,6 @@ export async function acceptInvitation(userId: string, userEmail: string, token:
 }
 
 export async function listInvitations(organizationId: string) {
-  // Lazy expire sweep
   await db
     .update(invitations)
     .set({ status: 'EXPIRED', updatedAt: new Date() })

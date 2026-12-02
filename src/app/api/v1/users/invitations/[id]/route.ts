@@ -41,7 +41,6 @@ export async function POST(
     const me = await getActiveMembership(session.user.id);
     requireRole(me.role, "ADMIN");
 
-    // Rate limit: 20 resends per hour per user
     rateLimitOrThrow(`invite:resend:${session.user.id}`, 20, 60 * 60 * 1000, 'Too many resend requests');
 
     const { id } = await params;
@@ -49,7 +48,7 @@ export async function POST(
       return fail("NOT_FOUND", "Invitation not found", 404);
     }
 
-    const { token } = await resendInvitation(me.organizationId, id);
+    const { token } = await resendInvitation(me.organizationId, id, me.role);
     return ok({ invitationUrl: invitationUrl(token) });
   } catch (e) {
     if (e instanceof Response) return e;
