@@ -52,14 +52,40 @@ const navigationGroups: NavGroup[] = [
         icon: Package,
         permission: 'materials.view',
       },
-      // Hidden: Material Movements, Material Balance (dummy data)
+      {
+        title: 'Material Movements',
+        href: '/material-movements',
+        icon: ArrowLeftRight,
+        permission: 'movements.view',
+      },
+      {
+        title: 'Material Balance',
+        href: '/material-balance',
+        icon: Scale,
+        permission: 'balance.view',
+      },
     ],
   },
-  // Hidden: PRODUCTION group (dummy data)
+  {
+    groupTitle: 'PRODUCTION',
+    items: [
+      {
+        title: 'Production Management',
+        href: '/production',
+        icon: Factory,
+        permission: 'production.view',
+      },
+    ],
+  },
   {
     groupTitle: 'ANALYSIS',
     items: [
-      // Hidden: Material Flow & Loss (dummy data)
+      {
+        title: 'Material Flow & Loss',
+        href: '/material-flow',
+        icon: GitBranch,
+        permission: 'flow.view',
+      },
       {
         title: 'MFCA Analysis',
         href: '/mfca-analysis',
@@ -68,7 +94,17 @@ const navigationGroups: NavGroup[] = [
       },
     ],
   },
-  // Hidden: REPORTS group (dummy data)
+  {
+    groupTitle: 'REPORTS',
+    items: [
+      {
+        title: 'Reports & Executive Audit',
+        href: '/reports',
+        icon: FileText,
+        permission: 'reports.view',
+      },
+    ],
+  },
   {
     groupTitle: 'ADMINISTRATION',
     items: [
