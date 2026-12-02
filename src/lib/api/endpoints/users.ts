@@ -11,13 +11,13 @@ export interface Member {
 
 export interface Invitation {
   id: string;
-  userId: string;
   email: string;
-  name: string;
   role: 'ADMIN' | 'MANAGER' | 'STAFF' | 'VIEWER';
+  status: 'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED';
+  expiresAt: string;
   invitedBy: string;
+  inviterName: string;
   createdAt: string;
-  token: string;
 }
 
 export const userApi = {
@@ -25,8 +25,8 @@ export const userApi = {
     return apiClient<Member[]>('/users', { method: 'GET' });
   },
 
-  async invite(email: string, role: Member['role']): Promise<{ token: string }> {
-    return apiClient<{ token: string }>('/users', {
+  async invite(email: string, role: Member['role']): Promise<{ invitationUrl: string }> {
+    return apiClient<{ invitationUrl: string }>('/users/invitations', {
       method: 'POST',
       body: JSON.stringify({ email, role }),
     });
@@ -47,7 +47,11 @@ export const userApi = {
     return apiClient<Invitation[]>('/users/invitations', { method: 'GET' });
   },
 
-  async deleteInvitation(id: string): Promise<void> {
+  async resendInvitation(id: string): Promise<{ invitationUrl: string }> {
+    return apiClient<{ invitationUrl: string }>(`/users/invitations/${id}`, { method: 'POST' });
+  },
+
+  async revokeInvitation(id: string): Promise<void> {
     await apiClient(`/users/invitations/${id}`, { method: 'DELETE' });
   },
 };
