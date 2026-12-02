@@ -307,7 +307,13 @@ export async function acceptInvitation(userId: string, userEmail: string, token:
       })
       .where(eq(invitations.id, inv.id));
 
-    return { membership, organizationName: await tx.select({ name: sql<string>`name` }).from(sql`organizations`).where(sql`id = ${inv.organizationId}`).then(r => r[0]?.name) };
+    // Get organization name
+    const [org] = await tx
+      .select({ name: organizations.name })
+      .from(organizations)
+      .where(eq(organizations.id, inv.organizationId));
+
+    return { membership, organizationName: org?.name || 'organisasi' };
   });
 }
 
